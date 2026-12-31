@@ -11,9 +11,9 @@ const INLINE_LINK =
   'font-medium text-ember-400 underline decoration-ember-500/40 underline-offset-4 hover:text-ember-300';
 
 const PAGE_LINKS: [string, string][] = [
-  ['prerequisites', 'Prerequisites'],
-  ['install', 'Download & install'],
-  ['one-command', 'One-command install'],
+  ['one-command', 'One command (fastest)'],
+  ['prerequisites', 'Before you start'],
+  ['install', 'Manual download'],
   ['verify', 'Verify'],
   ['quick-start', 'Quick start'],
   ['uninstall', 'Uninstall'],
@@ -111,10 +111,12 @@ export default function InstallClient({ snippets }: { snippets: SnippetBlocks })
           Install Ember and Forge
         </h1>
         <p className="mt-4 max-w-3xl text-base leading-relaxed text-zinc-400">
-          Download Ember (<InlineCode>emberc</InlineCode>) and Forge (<InlineCode>forge</InlineCode>) directly from
-          this site for Windows x64 or Linux x64, run the included installer, and start building. macOS and local
-          builds compile the same two tools from source. Cargo is not needed to use the downloaded archive; you only
-          need Rust 1.85+ (<InlineCode>rustc</InlineCode>) at run time.
+          This page installs two tools: <InlineCode>emberc</InlineCode> (the Ember compiler) and{' '}
+          <InlineCode>forge</InlineCode> (the Forge CLI). Pick <strong className="font-semibold text-zinc-200">Option A</strong>{' '}
+          to run one command, or <strong className="font-semibold text-zinc-200">Option B</strong> to download the
+          archive and run the installer yourself. Both options use the same installer and need no administrator
+          rights. macOS builds from source. You need Rust 1.85+ (<InlineCode>rustc</InlineCode>) at run time; Cargo
+          is only needed to build from source.
         </p>
 
         <div className="mt-7 flex flex-wrap items-center gap-3">
@@ -231,11 +233,58 @@ export default function InstallClient({ snippets }: { snippets: SnippetBlocks })
                 : 'Linux x64 (bash or sh)'}
           </strong>
           . Switch the platform selector to see the other commands.
+          <span className="mt-2 block text-zinc-400">
+            <strong className="font-semibold text-zinc-200">Option A:</strong> paste one command.{' '}
+            <strong className="font-semibold text-zinc-200">Option B:</strong> download the archive, extract it, and
+            run the installer. After either option, open a new terminal and verify the tools.
+          </span>
         </div>
       </header>
 
       <div className="mt-12 space-y-12">
-        <PageSection id="prerequisites" eyebrow="Step 0" title="Prerequisites">
+        <PageSection id="one-command" eyebrow="Option A · Fastest" title="Install with one command">
+          <p>
+            Paste this command in PowerShell (Windows) or a terminal (Linux). It downloads the archive from this site,
+            extracts it, runs the same installer, adds <InlineCode>emberc</InlineCode> and <InlineCode>forge</InlineCode>{' '}
+            to your user <InlineCode>PATH</InlineCode>, and removes the temporary folder.
+          </p>
+          {origin === '' ? (
+            <p className="text-sm text-zinc-500">Preparing the command…</p>
+          ) : oneCommand ? (
+            <>
+              <CodeBlock
+                language={platform === 'windows' ? 'powershell' : 'console'}
+                code={oneCommand}
+                html={plainHtml(oneCommand)}
+              />
+              <p>
+                When the command finishes, close this terminal, open a new terminal, and go to{' '}
+                <a href="#verify" className={INLINE_LINK}>
+                  Verify
+                </a>
+                . No administrator rights are needed; only your user <InlineCode>PATH</InlineCode> changes.
+              </p>
+              <p className="text-sm leading-6 text-zinc-400">
+                This command downloads and runs an installer script, so Windows SmartScreen or antivirus may ask for
+                confirmation. If you want to review the installer first, use{' '}
+                <a href="#install" className={INLINE_LINK}>
+                  Option B
+                </a>
+                . The Linux command needs <InlineCode>curl</InlineCode> and <InlineCode>tar</InlineCode>.
+              </p>
+            </>
+          ) : (
+            <p>
+              macOS has no prebuilt archive yet, so there is no one-command download. Use the{' '}
+              <a href="#source-build" className={INLINE_LINK}>
+                build from source
+              </a>{' '}
+              steps below.
+            </p>
+          )}
+        </PageSection>
+
+        <PageSection id="prerequisites" eyebrow="Before you start" title="What you need">
           <p>
             <InlineCode>rustc</InlineCode> 1.85 or newer is required at run time:{' '}
             <InlineCode>emberc</InlineCode> invokes it to compile each Ember program. Install Rust from{' '}
@@ -251,8 +300,8 @@ export default function InstallClient({ snippets }: { snippets: SnippetBlocks })
             ).
           </p>
           <p>
-            <InlineCode>cargo</InlineCode> is only needed if you build Ember and Forge from source (the macOS path or
-            the fallback below). <InlineCode>git</InlineCode> is optional: it is only needed for{' '}
+            <InlineCode>cargo</InlineCode> is not needed for the one-command install or the archive download. It is
+            only needed if you build Ember and Forge from source (macOS, or the fallback below). <InlineCode>git</InlineCode> is optional: it is only needed for{' '}
             <InlineCode>forge registry sync</InlineCode>, which clones or updates the package registry index.
           </p>
           <Snippet snippets={snippets} id="prereq" />
@@ -271,17 +320,17 @@ export default function InstallClient({ snippets }: { snippets: SnippetBlocks })
           </p>
         </PageSection>
 
-        <PageSection id="install" eyebrow="Install" title="Download and install">
+        <PageSection id="install" eyebrow="Option B · Manual download" title="Download, extract, and install">
           {download ? (
             <div className="space-y-8">
               <Step number="1" title={`Download the ${platformLabel} archive`}>
                 <p>
-                  Grab{' '}
+                  Click the download button at the top of the page, or click{' '}
                   <a href={download.url} download className={INLINE_LINK}>
                     {download.archive}
                   </a>{' '}
-                  directly from this site (the button at the top of the page). It contains both binaries, the
-                  installer, and a README, so nothing is fetched from GitHub during installation.
+                  here, to save the archive to your Downloads folder. It contains both tools, the installer, and a
+                  short README. Nothing is fetched from GitHub during installation.
                 </p>
               </Step>
 
@@ -299,8 +348,12 @@ export default function InstallClient({ snippets }: { snippets: SnippetBlocks })
               <Step number="3" title="Open a new terminal">
                 <p>
                   PATH changes only apply to new terminals. Close the current terminal, open a fresh one, and continue
-                  with Verify below. The extracted folder can be deleted afterwards; keep the archive if you want to
-                  reinstall without downloading again.
+                  with{' '}
+                  <a href="#verify" className={INLINE_LINK}>
+                    Verify
+                  </a>{' '}
+                  below. The extracted folder can be deleted afterwards; keep the archive if you want to reinstall
+                  without downloading again.
                 </p>
               </Step>
             </div>
@@ -322,46 +375,10 @@ export default function InstallClient({ snippets }: { snippets: SnippetBlocks })
           )}
         </PageSection>
 
-        <PageSection id="one-command" eyebrow="Fast path" title="Install with one command">
+        <PageSection id="verify" eyebrow="Last step" title="Verify the installation">
           <p>
-            Instead of extracting the archive yourself, paste one command in PowerShell (Windows) or a terminal (Linux).
-            It downloads the archive from this site, runs the same installer as the manual steps, adds the binaries to
-            your user <InlineCode>PATH</InlineCode>, and removes the temporary folder. Then open a new terminal.
-          </p>
-          {origin === '' ? (
-            <p className="text-sm text-zinc-500">Preparing the command…</p>
-          ) : oneCommand ? (
-            <>
-              <CodeBlock
-                language={platform === 'windows' ? 'powershell' : 'console'}
-                code={oneCommand}
-                html={plainHtml(oneCommand)}
-              />
-              <p className="text-sm leading-6 text-zinc-400">
-                This command downloads and runs an installer script, so Windows SmartScreen or antivirus may ask for
-                confirmation. If you want to review the installer first, use the manual steps under{' '}
-                <a href="#install" className={INLINE_LINK}>
-                  Download and install
-                </a>
-                . The Linux command needs <InlineCode>curl</InlineCode> and <InlineCode>tar</InlineCode>.
-              </p>
-            </>
-          ) : (
-            <p>
-              macOS has no prebuilt archive yet, so there is no one-command download. Use the{' '}
-              <a href="#source-build" className={INLINE_LINK}>
-                build from source
-              </a>{' '}
-              steps below.
-            </p>
-          )}
-        </PageSection>
-
-        <PageSection id="verify" eyebrow="Check" title="Verify the installation">
-          <p>
-            In a new terminal, confirm both binaries are on <InlineCode>PATH</InlineCode>.{' '}
-            <InlineCode>emberc --version</InlineCode> prints the compiler version, and{' '}
-            <InlineCode>forge --version</InlineCode> prints the Forge version.
+            Open a new terminal first, because PATH changes only apply to new terminals. Then run these two commands.
+            You should see <InlineCode>emberc 0.1.0</InlineCode> and the Forge version.
           </p>
           <Snippet snippets={snippets} id="verify" />
           <p>
