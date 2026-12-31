@@ -39,10 +39,6 @@ const nextConfig = {
   async headers() {
     return [
       {
-        source: '/examples/:path*',
-        headers: [{ key: 'Content-Type', value: 'text/plain; charset=utf-8' }],
-      },
-      {
         source: '/downloads/:path*',
         headers: [{ key: 'X-Content-Type-Options', value: 'nosniff' }],
       },

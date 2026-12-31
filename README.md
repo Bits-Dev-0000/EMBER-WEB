@@ -24,6 +24,7 @@ ember-site/
 │   ├── ember/               Synced Ember docs (8 pages) + meta.json
 │   ├── forge/               Synced Forge docs (7 pages) + meta.json
 │   └── meta.json
+├── content/examples/        Snapshot of EMBER/examples shown in the in-site viewer
 ├── lib/
 │   ├── config.ts            NEXT_PUBLIC_REGISTRY_URL
 │   ├── docs.ts              Book chapters, sections, link resolution
@@ -33,7 +34,6 @@ ember-site/
 │   └── source.ts            Fumadocs defineDocs collection + loader (macro)
 ├── public/
 │   ├── downloads/           Ember + Forge archives and SHA256SUMS
-│   ├── examples/            Snapshot of EMBER/examples served as text/plain
 │   ├── favicon.svg
 │   └── robots.txt
 ├── scripts/
@@ -64,7 +64,8 @@ ember-site/
 | `/docs/forge/:slug` | Forge overview, CLI, package manager, manifest, lockfile, registry, architecture |
 | `/docs/book/:slug` | All 30 Ember Book chapters and appendices |
 | `/downloads/:file` | Release archives and `SHA256SUMS` served as static files |
-| `/examples/:file` | Ember examples served as UTF-8 plain text |
+| `/examples/:path` | In-site example viewer with syntax highlighting and a file list |
+| `/raw/examples/:path` | Raw example file served as UTF-8 plain text |
 | `/api/search?query=...` | Fumadocs search API |
 
 Legacy doc paths such as `/docs/LANGUAGE.md` redirect to their new pages in `next.config.mjs`.
@@ -83,14 +84,14 @@ npm run typecheck      # tsc --noEmit
 
 ### Updating the documentation
 
-`content/docs/ember/`, `content/docs/forge/`, and `public/examples/` are snapshots of the source repos, so site builds do not need `EMBER/` or `FORGE/` checked out. `content/docs/book/` is hand-authored and preserved by the sync script. After changing docs in `EMBER/` or `FORGE/`, resync and rebuild:
+`content/docs/ember/`, `content/docs/forge/`, and `content/examples/` are snapshots of the source repos, so site builds do not need `EMBER/` or `FORGE/` checked out. `content/docs/book/` is hand-authored and preserved by the sync script. After changing docs in `EMBER/` or `FORGE/`, resync and rebuild:
 
 ```bash
 npm run sync-docs
 npm run build
 ```
 
-`sync-docs` reads `../EMBER` and `../FORGE` relative to this folder, strips each doc's leading H1 and writes Fumadocs frontmatter (`title`, `description`), rewrites the Forge README placeholder link to the site home page, and copies `EMBER/examples` to `public/examples`. It does not touch `content/docs/book/`.
+`sync-docs` reads `../EMBER` and `../FORGE` relative to this folder, strips each doc's leading H1 and writes Fumadocs frontmatter (`title`, `description`), rewrites the Forge README placeholder link to the site home page, and copies `EMBER/examples` to `content/examples`. It does not touch `content/docs/book/`.
 
 ### Rebuilding download archives
 

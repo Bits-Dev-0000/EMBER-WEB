@@ -131,7 +131,7 @@ for (const [section, files] of Object.entries(DOCS)) {
   );
 }
 
-const examplesRoot = resolve(siteRoot, 'public/examples');
+const examplesRoot = resolve(siteRoot, 'content/examples');
 await rm(examplesRoot, { recursive: true, force: true });
 await cp(resolve(bitRoot, 'EMBER/examples'), examplesRoot, { recursive: true });
 
