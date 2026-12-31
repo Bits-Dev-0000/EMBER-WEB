@@ -13,6 +13,7 @@ const INLINE_LINK =
 const PAGE_LINKS: [string, string][] = [
   ['prerequisites', 'Prerequisites'],
   ['install', 'Download & install'],
+  ['one-command', 'One-command install'],
   ['verify', 'Verify'],
   ['quick-start', 'Quick start'],
   ['uninstall', 'Uninstall'],
@@ -63,12 +64,38 @@ function Snippet({ snippets, id }: { snippets: SnippetBlocks; id: SnippetKey }) 
   return <CodeBlock language={block.language} code={block.code} html={block.html} />;
 }
 
+function escapeHtml(value: string) {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+function plainHtml(code: string) {
+  return `<pre class="shiki-plain"><code>${escapeHtml(code)}</code></pre>`;
+}
+
+function buildOneCommand(origin: string, platform: Platform): string | null {
+  if (platform === 'windows') {
+    return `$d = Join-Path $env:TEMP 'ember-install'; Remove-Item $d -Recurse -Force -ErrorAction SilentlyContinue; New-Item -ItemType Directory -Path $d | Out-Null; Invoke-WebRequest '${origin}/downloads/${DOWNLOADS.windows.archive}' -OutFile "$d\\ember.zip"; Expand-Archive "$d\\ember.zip" $d -Force; powershell -ExecutionPolicy Bypass -File "$d\\install.ps1"; Remove-Item $d -Recurse -Force`;
+  }
+  if (platform === 'linux') {
+    return `d=$(mktemp -d) && curl -fsSL '${origin}/downloads/${DOWNLOADS.linux.archive}' -o "$d/ember.tar.gz" && tar -xzf "$d/ember.tar.gz" -C "$d" && (cd "$d" && sh ./install.sh) && rm -rf "$d"`;
+  }
+  return null;
+}
+
 export default function InstallClient({ snippets }: { snippets: SnippetBlocks }) {
   const [platform, setPlatform] = useState<Platform>('linux');
+  const [origin, setOrigin] = useState('');
 
   useEffect(() => {
     setPlatform(detectPlatform());
+    setOrigin(window.location.origin);
   }, []);
+
+  const oneCommand = origin ? buildOneCommand(origin, platform) : null;
 
   const isWindows = platform === 'windows';
   const isMac = platform === 'macos';
@@ -292,6 +319,41 @@ export default function InstallClient({ snippets }: { snippets: SnippetBlocks })
                 archive directly from this site.
               </p>
             </div>
+          )}
+        </PageSection>
+
+        <PageSection id="one-command" eyebrow="Fast path" title="Install with one command">
+          <p>
+            Instead of extracting the archive yourself, paste one command in PowerShell (Windows) or a terminal (Linux).
+            It downloads the archive from this site, runs the same installer as the manual steps, adds the binaries to
+            your user <InlineCode>PATH</InlineCode>, and removes the temporary folder. Then open a new terminal.
+          </p>
+          {origin === '' ? (
+            <p className="text-sm text-zinc-500">Preparing the command…</p>
+          ) : oneCommand ? (
+            <>
+              <CodeBlock
+                language={platform === 'windows' ? 'powershell' : 'console'}
+                code={oneCommand}
+                html={plainHtml(oneCommand)}
+              />
+              <p className="text-sm leading-6 text-zinc-400">
+                This command downloads and runs an installer script, so Windows SmartScreen or antivirus may ask for
+                confirmation. If you want to review the installer first, use the manual steps under{' '}
+                <a href="#install" className={INLINE_LINK}>
+                  Download and install
+                </a>
+                . The Linux command needs <InlineCode>curl</InlineCode> and <InlineCode>tar</InlineCode>.
+              </p>
+            </>
+          ) : (
+            <p>
+              macOS has no prebuilt archive yet, so there is no one-command download. Use the{' '}
+              <a href="#source-build" className={INLINE_LINK}>
+                build from source
+              </a>{' '}
+              steps below.
+            </p>
           )}
         </PageSection>
 
