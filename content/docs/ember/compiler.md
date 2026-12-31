@@ -206,6 +206,10 @@ Library (`ember_compiler`):
   path), type-check, ownership-check.
 - `check_file(path: &Path) -> Result<TypedProgram, EmberError>` — same, reading
   the root from `path` and resolving imports relative to `path`.
+- `check_with_warnings(source) -> (Result<TypedProgram, EmberError>, Vec<Diagnostic>)` — like `check` and also returns non-fatal warnings.
+- `check_file_with_warnings(path: &Path) -> (Result<TypedProgram, EmberError>, Vec<Diagnostic>)` — the file version, used by `emberc check`.
+- `build_test_harness_file(path, output) -> Result<(), EmberError>` — builds the `emberc test` harness executable.
+- `doc_file(path) -> Result<String, EmberError>` — markdown docs from `///` comments, used by `emberc doc`.
 - `emit_rust(source) -> Result<String, EmberError>` — `check` + codegen.
 - `emit_rust_file(path: &Path) -> Result<String, EmberError>` — `check_file` +
   codegen.
@@ -317,8 +321,11 @@ also available to library callers.
 | --- | --- |
 | `emberc build <file.emb> [-o <output>]` | compiles to a native executable |
 | `emberc run <file.emb>` | compiles to a temp executable, runs it, deletes it, returns child exit code |
-| `emberc check <file.emb>` | parse, load imports, type-check, ownership-check; prints nothing on success |
+| `emberc check <file.emb>` | parse, load imports, type-check, ownership-check; prints `warning[...]` diagnostics (for example a non-exhaustive `match`) to stderr, prints nothing on success |
 | `emberc emit-rust <file.emb>` | prints generated Rust source to stdout |
+| `emberc fmt [--write] <file.emb>...` | formats files with the real parser (`ember-fmt`); `--write` rewrites files in place |
+| `emberc test <file.emb>...` | builds a panic-catching harness and runs every zero-argument `test_*` function; prints `test <file>::<name> ... ok` / `... FAILED: <message>`; test files need no `main` |
+| `emberc doc <file.emb>...` | prints markdown docs for top-level functions with `///` comments above them |
 | `emberc -h` / `--help` / `help` | prints usage to stdout, exit 0 |
 | `emberc -V` / `--version` | prints `emberc <version>` to stdout, exit 0 |
 

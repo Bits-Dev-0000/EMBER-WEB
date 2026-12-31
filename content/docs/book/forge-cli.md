@@ -1,6 +1,6 @@
 ---
 title: "Appendix F: forge CLI"
-description: "Every Forge command, built-in evaluator differences, and exit behavior."
+description: "Every Forge command, compiler discovery, test and doc through emberc, and exit behavior."
 ---
 
 Forge is the Ember toolchain. This appendix lists all commands and how they behave.
@@ -15,9 +15,9 @@ Forge is the Ember toolchain. This appendix lists all commands and how they beha
 | `forge clean` | Remove `target/` in the current directory if present. |
 | `forge build` | Compile `build.entry` with `emberc build <entry> -o <exe>` into `target/<optimization>/<name>` (`.exe` on Windows). |
 | `forge run` | Build, then run the produced executable with the project directory as its working directory. Exits non-zero if the program does. |
-| `forge test` | Run every `fn test_*()` in `tests/**/*.emb` with Forge's built-in evaluator. |
-| `forge fmt` | Parse and rewrite every `.emb` file (skipping `target/`, `.git/`, dot-directories) in canonical subset format. |
-| `forge doc` | Generate `target/doc/index.md` from `///` doc comments on functions in project sources. |
+| `forge test` | Run every zero-argument `fn test_*()` in `tests/**/*.emb` with `emberc test` (real parser, type checker, and code generator). Test files need no `main` and can use the full language. |
+| `forge fmt` | Parse and rewrite every `.emb` file (skipping `target/`, `.git/`, dot-directories) with `emberc fmt --write` (real Ember parser; keeps comments). |
+| `forge doc` | Generate `target/doc/index.md` from `///` doc comments on top-level functions, using `emberc doc` (real parser). |
 | `forge add <package>` | Add a dependency (`<name>` or `<name>@<requirement>`), update `Forge.toml`, and install. A bare name uses `^<latest>`. |
 | `forge remove <package>` | Remove a dependency from `Forge.toml` and re-resolve. |
 | `forge install` | Install from `forge.lock` when it still satisfies `Forge.toml`; otherwise resolve and write the lockfile. |
@@ -31,7 +31,7 @@ Forge is the Ember toolchain. This appendix lists all commands and how they beha
 
 ## Compiler discovery
 
-`forge check`, `forge build`, and `forge run` invoke `emberc`, found in this order:
+`forge check`, `forge build`, `forge run`, `forge fmt`, `forge test`, and `forge doc` invoke `emberc`, found in this order:
 
 1. `EMBERC` environment variable.
 2. `PATH`.
@@ -40,13 +40,14 @@ Forge is the Ember toolchain. This appendix lists all commands and how they beha
 
 Compiler diagnostics pass through unchanged.
 
-## Built-in evaluator
+## Real compiler for every command
 
-`forge test`, `forge fmt`, and `forge doc` use a small self-contained Ember subset implementation in `forge-build`, not `emberc`. It has dynamic value types and supports top-level `fn`, `let`, assignment, `if`/`else`, `while`, and `return`. Builtins in the evaluator: `print`, `assert(cond[, message])`, `len(string)`, and `str(value)`. Evaluation is capped at **2,000,000 steps**.
+`forge-build` has no built-in Ember lexer, parser, or evaluator. Every command that reads Ember source uses `emberc`:
 
-- `forge test` parses `tests/**/*.emb` directly; Ember imports are not processed. It collects zero-argument `test_*` functions, prints `test <file>::<name> ... ok` or `... FAILED`, then a summary. Exit is non-zero if any test fails, and it prints `no tests found` when there are none.
-- `forge fmt` rewrites `.emb` files using the subset parser.
-- `forge doc` collects `///` comments attached to functions and writes `target/doc/index.md`.
+- `forge check`, `forge build`, and `forge run` call `emberc check`, `emberc build`, and the built binary. They need `emberc` and `rustc`.
+- `forge fmt` calls `emberc fmt --write` for all `.emb` files in one call. Files that do not parse get a warning and stay unchanged. It needs no `rustc`.
+- `forge test` calls `emberc test <files...>` from the project directory. Each test file is checked and compiled into a small harness whose `main` runs each zero-argument `test_*` function inside a panic catcher. `assert(cond)` or `assert(cond, message)` panics on failure. It prints `test <file>::<name> ... ok` or `... FAILED: <message>`, then a summary. Exit is non-zero if any test fails, and it prints `no tests found` when there are none. It needs `emberc` and `rustc`.
+- `forge doc` calls `emberc doc <files...>` from the project directory. `emberc` parses each module with the real parser and prints a markdown section with signatures and `///` comments; `forge` adds the project header and writes `target/doc/index.md`. It needs no `rustc`.
 
 ## Global directory
 
@@ -56,18 +57,18 @@ Forge stores its global data in `~/.forge` (`%USERPROFILE%\.forge` on Windows), 
 
 - One command set covers creation, builds, tests, formatting, docs, and packages.
 - Compiler discovery works for side-by-side source checkouts and installed binaries.
-- The evaluator gives tests and formatting without needing `rustc`.
+- `forge fmt` and `forge doc` use `emberc` and need no `rustc`.
+- `forge test` uses the real compiler, so tests cover the full language.
 
 ## Cons
 
-- `forge test`, `forge fmt`, and `forge doc` understand only the evaluator subset, not full Ember.
-- `forge test` cannot import project files.
+- `forge test` needs `rustc` and compiles each test file, so it is slower than an interpreter.
 - `forge registry sync` requires Git.
 
 ## Consistency implications
 
-Because `forge fmt` uses the subset parser, files outside the subset may fail or be rejected. Because `forge build` passes paths to `emberc`, `target/` mirrors `optimization` in the manifest. Because `forge run` uses the project directory as the working directory, relative file access (through the program) is relative to the project root.
+Because `forge fmt` calls `emberc fmt`, it formats the same Ember files that `emberc check` accepts. Because `forge build` passes paths to `emberc`, `target/` mirrors `optimization` in the manifest. Because `forge run` uses the project directory as the working directory, relative file access (through the program) is relative to the project root.
 
 ## Effects
 
-Use `forge check` and `forge build` for real Ember code. Keep test files small and import-free. Run `forge fmt` on projects that stay within the subset. See the [CLI reference](/docs/forge/cli) for command details.
+Use `forge check` and `forge build` for real Ember code. Write `test_*` functions in `tests/` and run `forge test`. Use `forge fmt` on any Ember project. See the [CLI reference](/docs/forge/cli) for command details.

@@ -35,18 +35,20 @@ allowed in identifiers. A single `_` is a legal identifier; in patterns a bare
 Keywords, which cannot be used as identifiers or type names:
 
 ```text
-fn  let  var  return  if  else  while  true  false
-struct  enum  match  impl  trait  import
+fn  let  var  return  if  else  while  loop  for  break  continue
+true  false  struct  enum  match  impl  trait  import
 ```
 
-`as`, `for`, and `self` are contextual: they are lexed as ordinary identifiers
-and recognized only in their specific positions (import alias, trait impl,
-method parameter/struct field). The type names `Int`, `Float`, `Bool`,
-`String`, `Unit`, `Array`, `Fn`, `Channel`, `Task`, and `Self` are ordinary
-identifiers resolved during type checking, not keywords. The built-in function
-names (`print`, `print_debug`, `len`, `push`, `spawn`, `await`, `channel`,
-`send`, `recv`) and `main` are also ordinary identifiers with special meaning
-in type checking.
+`as`, `in`, and `self` are contextual: they are lexed as ordinary identifiers
+and recognized only in their specific positions (import alias, `for` loop, trait
+impl or method parameter/struct field). `for` is a real keyword; `impl Trait
+for Type` still parses because the parser expects the keyword there. The type
+names `Int`, `Float`, `Bool`, `String`, `Unit`, `Array`, `Fn`, `Channel`,
+`Task`, and `Self` are ordinary identifiers resolved during type checking, not
+keywords. The built-in function names (`print`, `print_debug`, `len`, `push`,
+`spawn`, `await`, `channel`, `send`, `recv`, `close`, `str`, `to_int`,
+`to_float`, `assert`) and `main` are also ordinary identifiers with special
+meaning in type checking.
 
 ## Literals
 
@@ -112,13 +114,14 @@ and `12_3`.
 ## Operators and punctuation
 
 ```text
-(  )  {  }  [  ]  ,  :  ;  .  ::  ->  =>
+(  )  {  }  [  ]  ,  :  ;  .  ..  ::  ->  =>
 +  -  *  /  %
 =  ==  !=  <  >  <=  >=  !  &&  ||  |  &
 ```
 
-Longest-match applies: `::`, `->`, `=>`, `==`, `!=`, `<=`, `>=`, `&&`, `||`,
-`<=` etc. are single tokens. `||` is also the empty closure parameter list;
+Longest-match applies: `::`, `..`, `->`, `=>`, `==`, `!=`, `<=`, `>=`, `&&`,
+`||`, `<=` etc. are single tokens. `..` is valid only in a `for` header
+(`a..b`); `1..3` outside `for` is a parse error. `||` is also the empty closure parameter list;
 there is no separate token for `| |` (two `|` tokens are accepted the same
 way). A lone `&` is a lex error with the hint `unexpected character \`&\` (did
 you mean \`&&\`?)`. All other characters outside identifiers, literals,
@@ -167,6 +170,10 @@ stmt        = let_stmt
             | return_stmt
             | if_stmt
             | while_stmt
+            | loop_stmt
+            | for_stmt
+            | "break"
+            | "continue"
             | match_stmt
             | assign_or_expr_stmt ;
 
@@ -174,6 +181,8 @@ let_stmt    = ( "let" | "var" ) IDENT [ ":" type ] "=" expr ;
 return_stmt = "return" [ expr ] ;
 if_stmt     = "if" expr block [ "else" ( block | if_stmt ) ] ;
 while_stmt  = "while" expr block ;
+loop_stmt   = "loop" block ;
+for_stmt    = "for" IDENT "in" expr [ ".." expr ] block ;
 match_stmt  = "match" expr "{" { match_arm } "}" ;
 match_arm   = pattern "=>" block ;
 assign_or_expr_stmt = expr [ "=" expr ] ;
@@ -231,8 +240,12 @@ closure_params = IDENT ":" type { "," IDENT ":" type } [ "," ] ;
 
 ### Notes on statements and expressions
 
-- **Declarations are statements.** `let`, `var`, `return`, `if`, `while`, and
-  `match` produce no value usable in an expression.
+- **Declarations are statements.** `let`, `var`, `return`, `if`, `while`,
+  `loop`, `for`, and `match` produce no value usable in an expression.
+- **`for` loops** read `for x in a..b` (range; both bounds `Int`, `b` excluded)
+  or `for x in array` (array). `in` is a contextual identifier, not a keyword.
+  `break` and `continue` are statements and are type errors outside a loop.
+- **`loop`** is `loop { ... }` and repeats until `break` or `return`.
 - **`fn` inside a block** is rejected with `nested functions are not
   supported`.
 - **`match`** matches a scrutininee expression against arms. Each arm is

@@ -18,7 +18,7 @@ Most small languages either hide costs behind a garbage collector or give you a 
 
 1. **One clear ownership rule.** A move of a non-`Copy` value is an error if the value can be used again later. Borrows are inferred for reads; there is no borrow or lifetime syntax in source code.
 2. **Thread-safety by ownership.** A spawned task must not capture non-`Copy` locals that are still usable by the parent. Channels move values between tasks.
-3. **A compact surface.** No macros, no attributes, no `unsafe`, no trait objects, no generic methods, no `for` or `loop`, no `Result` or `?`.
+3. **A compact surface.** No macros, no attributes, no `unsafe`, no trait objects, no generic methods, no `Result` or `?`.
 4. **A single toolchain.** Forge handles project creation, builds, runs, tests, formatting, docs, and packages.
 
 ## The shape of the toolchain
@@ -50,7 +50,7 @@ fn main() {
 
 ## Cons
 
-- The language surface is intentionally incomplete. There is no standard library, no error propagation type, no hash map, no tuples, no `for` loop, and no pattern-match exhaustiveness.
+- The language surface is intentionally incomplete. There is no standard library, no error propagation type, no hash map, and no tuples. `match` exhaustiveness is a warning, not an error.
 - Trait bounds are parsed but not enforced, and trait impl completeness is not checked.
 - Generated Rust is not stable across compiler versions.
 

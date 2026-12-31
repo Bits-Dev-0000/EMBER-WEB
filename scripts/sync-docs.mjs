@@ -57,7 +57,7 @@ const DOCS = {
     'cli.md': {
       source: 'FORGE/docs/CLI.md',
       title: 'CLI reference',
-      description: 'Every forge command, compiler discovery order, built-in test subset, and exit codes.',
+      description: 'Every forge command, compiler discovery order, test and doc through emberc, and exit codes.',
     },
     'package-manager.md': {
       source: 'FORGE/docs/PACKAGE_MANAGER.md',

@@ -27,6 +27,7 @@ semantics being demonstrated.
 | [`basics/main.emb`](basics/main.emb) | recursion, `if`, `while`, `var`, moves | six lines, ending in `fib works` |
 | [`types/main.emb`](types/main.emb) | primitives, literals, precedence, short-circuit logic, escapes, shadowing, `print_debug` | `42`, `14`, `false`, `one`, debug forms |
 | [`control_flow/main.emb`](control_flow/main.emb) | `if`/`else if`/`else`, `while`, recursion, loop flags, array indexing | grade `C`, `55`, `6`, `304`, `-1` |
+| [`loops/main.emb`](loops/main.emb) | `for` over a range and an array, `loop`, `break`, `continue` | `0`, `1`, `2`, `6`, `4` |
 | [`match/main.emb`](match/main.emb) | enum patterns, bindings, wildcards, nested variants, plain bindings | shape descriptions, `9`, `0`, `7` |
 | [`composites/main.emb`](composites/main.emb) | structs, enums, arrays, nested field/index assignment, generic composites | `north`, `99`, `Point { x: 7, y: 8 }` |
 | [`generics/main.emb`](generics/main.emb) | generic functions, structs, enums, inference, monomorphization | `7`, `text`, `yes`, `5` |
@@ -54,7 +55,7 @@ fn main() {
     var count = 0          // mutable binding
     count = add(count, 2)
 
-    // Control flow (no for/loop/break/continue)
+    // Control flow (if/else, while, for, loop)
     while count < 4 {
         if count == 3 {
             count = 4

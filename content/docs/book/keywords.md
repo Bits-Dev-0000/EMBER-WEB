@@ -10,11 +10,11 @@ This appendix collects the lexical rules of Ember in one place.
 These words are reserved and cannot be used as identifiers or type names:
 
 ```text
-fn  let  var  return  if  else  while  true  false
-struct  enum  match  impl  trait  import
+fn  let  var  return  if  else  while  loop  for  break  continue
+true  false  struct  enum  match  impl  trait  import
 ```
 
-`as`, `for`, and `self` are **contextual**: they are lexed as ordinary identifiers and recognized only in their positions (import alias, trait impl, method receiver or struct field). Type names such as `Int`, `Float`, `Bool`, `String`, `Unit`, `Array`, `Fn`, `Channel`, `Task`, and `Self`, plus the builtin function names and `main`, are ordinary identifiers with special meaning during type checking.
+`as`, `in`, and `self` are **contextual**: they are lexed as ordinary identifiers and recognized only in their positions (import alias, `for` loop, trait impl, method receiver or struct field). `for` is a keyword; `impl Trait for Type` still parses because the parser expects it there. Type names such as `Int`, `Float`, `Bool`, `String`, `Unit`, `Array`, `Fn`, `Channel`, `Task`, and `Self`, plus the builtin function names (`print`, `print_debug`, `len`, `push`, `spawn`, `await`, `channel`, `send`, `recv`, `close`, `str`, `to_int`, `to_float`, `assert`) and `main`, are ordinary identifiers with special meaning during type checking.
 
 ## Identifiers
 

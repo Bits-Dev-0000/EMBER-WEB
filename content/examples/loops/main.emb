@@ -1,0 +1,33 @@
+// Loops: for over a range, for over an array, loop, break, and continue.
+
+fn sum_even(xs: [Int]) -> Int {
+    var total = 0
+    for x in xs {
+        if x % 2 != 0 {
+            continue
+        }
+        total = total + x
+    }
+    return total
+}
+
+fn countdown(n: Int) -> Int {
+    var m = n
+    var count = 0
+    loop {
+        if m <= 0 {
+            break
+        }
+        m = m - 1
+        count = count + 1
+    }
+    return count
+}
+
+fn main() {
+    for i in 0..3 {
+        print(i)                  // 0, 1, 2
+    }
+    print(sum_even([1, 2, 3, 4])) // 6
+    print(countdown(4))            // 4
+}

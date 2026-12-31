@@ -77,7 +77,7 @@ fn to_text(value: Int) -> String {
 - **Methods** live in `impl Rectangle`. `fn area(self) -> Int` borrows the receiver.
 - **Mutability** is tied to the binding. `var box` allows `box.width = 4`; a `let` binding would reject it.
 - **Ownership** moves `Rectangle` values. `describe(box)` takes `shape: Rectangle`, so the argument is moved into the function and a new `String` is returned. The program does not use `box` after that call.
-- **Control flow** is `if`/`else if`/`else` and `while`. There is no `for` loop and no `break` or `continue`.
+- **Control flow** is `if`/`else if`/`else`, `while`, `loop`, `for` (`a..b` ranges and arrays), `break`, `continue`, and `match`.
 
 ## Pros
 
@@ -89,7 +89,7 @@ fn to_text(value: Int) -> String {
 
 - Turning an `Int` into a `String` needs hand-written code. `print` accepts an `Int` directly, but string concatenation does not convert numbers.
 - `describe` takes its argument by value, so calling it consumes `box`. Build a fresh `Rectangle` for each call.
-- `while` with manual counters replaces `for` loops everywhere.
+- Use `for i in 0..n` for counts and `for x in xs` for arrays; `break` and `continue` control the loop.
 
 ## Consistency implications
 

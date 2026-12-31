@@ -116,10 +116,11 @@ fn fib(n: Int) -> Int {
 }
 ```
 
-Control flow consists of `if` / `else if` / `else`, `while`, and `match`.
-Conditions must be `Bool`. Braces are required; blocks do not produce values,
-so non-`Unit` functions return explicitly on every path. A function with a
-non-`Unit` return type whose body can fall through is a type error.
+Control flow consists of `if` / `else if` / `else`, `while`, `loop`, `for`,
+and `match`. Conditions must be `Bool`. Braces are required; blocks do not
+produce values, so non-`Unit` functions return explicitly on every path. A
+function with a non-`Unit` return type whose body can fall through is a type
+error.
 
 ```ember
 var i = 0
@@ -133,10 +134,33 @@ while i < 3 {
 }
 ```
 
+`for name in start..end { ... }` runs with `name: Int` from `start` to
+`end - 1` (the end is excluded). `for name in array { ... }` visits every
+element once; the array is borrowed, so it stays usable after the loop.
+`loop { ... }` repeats until `break` or `return`. `break` leaves the nearest
+loop and `continue` starts its next iteration; both are errors outside a loop.
+The loop variable is immutable and gets a fresh value on each iteration.
+
+```ember
+for i in 0..3 {
+    print(i)              // 0, 1, 2
+}
+
+for x in [10, 20] {
+    if x == 10 {
+        continue
+    }
+    print(x)              // 20
+}
+```
+
+`match` on an enum gives a `warning[type]` from `emberc check` when a variant
+has no arm and there is no wildcard or binding arm; the program still compiles
+and an unmatched value does nothing at run time.
+
 Bare `return` (or `return` with no following expression) returns `Unit`; a
 bare `return` may be written before `}`, `;`, or at the end of a block.
-Statements are separated by newlines or `;`. There is no `break`, `continue`,
-`for`, or `loop`.
+Statements are separated by newlines or `;`.
 
 ## Composite types
 
@@ -327,10 +351,17 @@ postfix chain directly (`|...| { ... }(x)` is not a call form).
 | `channel()` | creates a fresh `Channel<T>` |
 | `send(ch, value)` | sends a value on a channel |
 | `recv(ch)` | blocks until a value is available and returns it |
+| `close(ch)` | marks a channel closed; later `send` panics with `channel closed` |
+| `str(value)` | turns `Int`, `Float`, `Bool`, or `String` into a `String` |
+| `to_int(float)` | truncates a `Float` to `Int` (values outside the `Int` range saturate) |
+| `to_float(int)` | converts an `Int` to `Float` |
+| `assert(cond)` | panics with `assertion failed` when `cond` is `false` |
+| `assert(cond, message)` | panics with `message` (a `String`) when `cond` is `false` |
 
 Built-in names cannot be redefined. `print` uses display formatting for
 primitives and debug formatting for aggregates. `spawn`, `await`, `channel`,
-`send`, and `recv` are described in [`CONCURRENCY.md`](CONCURRENCY.md).
+`send`, `recv`, and `close` are described in [`CONCURRENCY.md`](CONCURRENCY.md).
+`assert` is used by `emberc test` and `forge test`.
 
 ## Modules and imports
 
@@ -362,7 +393,9 @@ as line/column without the file name.
 ## Comments
 
 Line comments start with `//`. Block comments use `/* ... */` and do not nest.
-There are no doc comments or attributes.
+There are no attributes. `///` lines directly above a top-level function are
+not part of the grammar: `emberc doc` and `forge doc` read them as doc
+comments for that function.
 
 ## Diagnostics and limits
 
@@ -371,9 +404,11 @@ Compile errors are reported with a phase (`lex`, `parse`, `import`, `type`,
 See [`COMPILER.md`](COMPILER.md) for the error format and CLI behaviour.
 
 Ember v0 intentionally omits: trait-bound enforcement, generic impls/methods,
-explicit generic arguments at call sites, `match` exhaustiveness, explicit
-borrow/lifetime syntax, user-defined `Copy`/`Clone`, tuples and maps, `for` /
-`loop` / `break` / `continue`, nested functions, expression-bodied closures,
-string indexing or methods, and implicit numeric conversions. Structs/enums
-containing function-typed fields fail Rust's derives because `Arc<dyn Fn>` does
-not implement `Debug`/`PartialEq`/`PartialOrd`.
+explicit generic arguments at call sites, `match` exhaustiveness errors (only
+a warning), explicit borrow/lifetime syntax, user-defined `Copy`/`Clone`,
+tuples and maps, range steps, nested functions, expression-bodied closures,
+string indexing or methods, and implicit numeric conversions (use `str`,
+`to_int`, and `to_float`). `///` doc comments are read by the doc commands,
+not by the lexer. Structs/enums containing function-typed fields fail Rust's
+derives because `Arc<dyn Fn>` does not implement `Debug`/`PartialEq`/
+`PartialOrd`.

@@ -171,6 +171,19 @@ field (`let n = h.count`) never moves `h`. Pushing into an array only requires
 the array local itself to be mutable and not captured; element moves are
 tracked as described above.
 
+### `for`, `loop`, `break`, and `continue`
+
+- **`for` over `a..b`** checks both bounds in Borrow mode. The loop variable
+  is a fresh immutable local (type `Int`) on every iteration.
+- **`for` over an array** checks the array in Borrow mode once, so the array
+  stays live after the loop. The loop variable gets the element type and a
+  fresh value on every iteration (generated code iterates over a clone).
+- **`loop`** is analyzed like `while true`: the body runs to a fixpoint and
+  moves that can reach the next iteration are merged into the loop head.
+- **`break` and `continue`** end the current path like `return`. Moves made
+  before them still count in the loop merge; code after a loop does not see
+  moves from a path that always breaks or returns.
+
 ## Closures and captures
 
 Closures clone non-`Copy` captures on read in generated code

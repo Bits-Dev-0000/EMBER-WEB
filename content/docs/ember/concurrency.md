@@ -65,7 +65,7 @@ spawned callable to be `Send + 'static` (the `Fn` type is
 it are owned values. Captured non-`Copy` values are cloned at closure creation,
 so the task owns its snapshot.
 
-## Channels: `channel`, `send`, and `recv`
+## Channels: `channel`, `send`, `recv`, and `close`
 
 ```ember
 fn main() {
@@ -89,6 +89,10 @@ fn main() {
   \`String\`, found \`Int\``). It returns `Unit`.
 - `recv(ch)` requires a `Channel<T>` (`\`recv\` expects a \`Channel\`, found
   \`Int\``) and returns a `T`, blocking until a value is available.
+- `close(ch)` requires a `Channel<T>` and returns `Unit`. It marks the channel
+  closed: the next `send` panics with `channel closed`; `recv` returns values
+  that are already queued, then panics with `channel closed` when none are
+  left. `close` borrows the channel handle, so the handle stays usable.
 - `Channel<T>` is **`Copy`** (a shared handle): `send` and `recv` borrow the
   handle, and cloning/copying the handle shares the same underlying channel.
   Equality compares handle identity (`Arc::ptr_eq` on both ends); debug output
@@ -100,7 +104,7 @@ fn main() {
 - `send` on a closed channel panics with `channel closed`; `recv` panics with
   `channel closed` if the channel is closed and empty. `recv` blocks
   indefinitely if the channel is open and no message is ever sent. There is no
-  non-blocking receive, timeout, `select`, or explicit `close` builtin.
+  non-blocking receive, timeout, or `select`.
 
 The same channel can be used from the main thread and multiple tasks:
 
@@ -138,6 +142,7 @@ fn main() {
 | `channel()` | `() -> Channel<T>` | fresh handle; `Copy` |
 | `send(ch, x)` | `Channel<T>, T -> Unit` | channel Borrow, value Move |
 | `recv(ch)` | `Channel<T> -> T` | channel Borrow |
+| `close(ch)` | `Channel<T> -> Unit` | channel Borrow |
 
 `Task<T>` is non-`Copy`; `Channel<T>` and function values are `Copy`. The
 runtime's `Task` type has debug output `Task`, always-false equality, no
@@ -177,8 +182,8 @@ function-typed field derive).
 - Task result type is single-valued; no `join_all`/timeouts/cancellation
   beyond awaiting handles.
 - Channels are unbounded and blocking; no bounded channels, non-blocking
-  `try_recv`, `select`, or explicit close. Sending/receiving on a closed
-  channel panics rather than returning a status.
+  `try_recv`, or `select`. After `close`, sending/receiving on a closed channel
+  panics rather than returning a status.
 - `spawn` uses the OS thread per task; there is no thread pool or structured
   concurrency scope. A program may return from `main` without awaiting pending
   tasks, which then do not run to completion before process exit.

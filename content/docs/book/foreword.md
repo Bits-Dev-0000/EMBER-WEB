@@ -38,4 +38,4 @@ The book teaches and explains. The reference material is available separately:
 
 ## Status
 
-Ember 0.1.0 and Forge 0.1.0 are early releases. The language deliberately has no standard library, no `Result` type, no macros, and no `for` loops. The final appendix, [Known Limits and Roadmap](/docs/book/known-limits), collects those gaps in one place. Treat this book as a description of the current implementation, not a promise about a later one.
+Ember 0.1.0 and Forge 0.1.0 are early releases. The language deliberately has no standard library, no `Result` type, and no macros. The final appendix, [Known Limits and Roadmap](/docs/book/known-limits), collects the remaining gaps in one place. Treat this book as a description of the current implementation, not a promise about a later one.

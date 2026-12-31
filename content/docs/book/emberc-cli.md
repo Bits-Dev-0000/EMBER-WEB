@@ -13,6 +13,9 @@ description: "Commands, flags, output paths, environment variables, and rustc di
 | `emberc run <file.emb>` | Compile to a temporary executable, run it, and return the child's exit code. |
 | `emberc check <file.emb>` | Run the front end (lex, parse, import, type, ownership) without code generation. |
 | `emberc emit-rust <file.emb>` | Print the generated Rust source instead of compiling it. |
+| `emberc fmt [--write] <file.emb>...` | Format files with the real parser and formatter. `--write` / `-w` rewrites files in place; files that do not parse are skipped with a warning. Needs no `rustc`. |
+| `emberc test <file.emb>...` | Build a panic-catching test harness and run every zero-argument `test_*` function. Prints `test <file>::<name> ... ok` or `... FAILED: <message>`. Test files need no `main`. Needs `rustc`. |
+| `emberc doc <file.emb>...` | Print markdown docs for top-level functions using `///` comments directly above each `fn`. Needs no `rustc`. |
 | `emberc -h`, `--help`, `help` | Show usage. |
 | `emberc -V`, `--version` | Print `emberc <version>` (for example `emberc 0.1.0`). |
 
@@ -68,8 +71,8 @@ $ emberc run src/main.emb
 
 ## Pros
 
-- Four useful subcommands, consistent flags, and simple exit codes.
-- `check` and `emit-rust` expose the front end for debugging.
+- Useful subcommands with consistent flags and simple exit codes.
+- `check`, `emit-rust`, `fmt`, and `doc` expose the front end without needing `rustc`.
 - `EMBER_RUSTC` makes non-standard Rust installations easy to support.
 
 ## Cons

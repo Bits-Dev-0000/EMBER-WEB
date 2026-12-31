@@ -75,7 +75,7 @@ Compiler diagnostics are passed through unchanged.
 
 - `forge new` fails if the target directory exists, and `forge init` fails if `Forge.toml` already exists.
 - Package names must start with a lowercase ASCII letter and may only contain lowercase letters, digits, `-`, and `_`.
-- `forge test`, `forge fmt`, and `forge doc` use Forge's built-in subset evaluator, not `emberc`.
+- `forge check`, `forge build`, `forge run`, `forge fmt`, `forge test`, and `forge doc` all call `emberc`. Test files use real Ember code and need no `main`.
 
 ## Consistency implications
 

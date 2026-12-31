@@ -1,6 +1,6 @@
 ---
 title: "CLI reference"
-description: "Every forge command, compiler discovery order, built-in test subset, and exit codes."
+description: "Every forge command, compiler discovery order, test and doc through emberc, and exit codes."
 ---
 
 `forge` is the single entry point for the Ember toolchain. Commands run against the current directory unless noted.
@@ -15,8 +15,8 @@ description: "Every forge command, compiler discovery order, built-in test subse
 
 | Command | Notes |
 |---|---|
-| `forge new <name>` | Creates `<name>/Forge.toml` and `<name>/src/main.emb` with a starter program that prints `Hello from <name>!`. Fails if the directory exists or the name is invalid. |
-| `forge init` | Same layout in the current directory, using the current directory name as the package name. Fails if `Forge.toml` exists. |
+| `forge new <name>` | Creates `<name>/Forge.toml`, `<name>/src/main.emb` (starter program that prints `Hello from <name>!`) and `<name>/.gitignore` (`/target/`). Runs `git init` when the directory is not already a git repository. Fails if the directory exists or the name is invalid. |
+| `forge init` | Same layout in the current directory, using the current directory name as the package name. Writes `.gitignore` if it is missing and runs `git init` if needed. Fails if `Forge.toml` exists. |
 
 Package names must start with a lowercase ASCII letter and contain only lowercase letters, digits, `-`, and `_`.
 
@@ -26,15 +26,34 @@ Package names must start with a lowercase ASCII letter and contain only lowercas
 |---|---|
 | `forge check` | Loads and validates `Forge.toml`, verifies the `build.entry` file exists, and runs `emberc check` on it. |
 | `forge clean` | Removes `target/` in the current directory if present. |
-| `forge build` | Compiles the `build.entry` file with the real Ember compiler (`emberc build <entry> -o <exe>`) and writes `target/<optimization>/<name>` (`.exe` on Windows). |
+| `forge build` | Compiles the `build.entry` file with the real Ember compiler (`emberc build <entry> -o <exe>`) and writes `target/<optimization>/<name>` (`.exe` on Windows). Prints `Built` when compiled and `Fresh` when cached. |
 | `forge run` | Builds with `emberc`, then runs the produced executable with the project directory as its working directory. Exits non-zero if the program exits non-zero. |
-| `forge test` | Runs every `fn test_*()` in `tests/**/*.emb` using Forge's built-in subset evaluator; prints per-test results and a summary. Exits non-zero if any test fails or prints `no tests found` when there are none. |
-| `forge fmt` | Parses and rewrites every `.emb` file in the project (skipping `target/`, `.git/`, and dot-directories) in canonical subset format. Files with syntax outside the built-in subset (`struct`, `enum`, `match`, generics, arrays, imports, type annotations) are left unchanged with a warning, and the command still succeeds. |
-| `forge doc` | Generates `target/doc/index.md` from `///` doc comments attached to functions in the project sources. |
+| `forge test` | Runs every zero-argument `fn test_*()` in `tests/**/*.emb` with `emberc test` (the real Ember parser, type checker, and code generator). Each test file is compiled to a native test harness and run. Test files need no `main`, can use the full language (imports, structs, `for`, `assert(cond[, message])`), and print or fail with panics. Prints `test <file>::<name> ... ok` / `... FAILED: <message>` and a summary. Exits non-zero if any test fails or prints `no tests found` when there are none. |
+| `forge fmt` | Parses and rewrites every `.emb` file in the project (skipping `target/`, `.git/`, and dot-directories) with `emberc fmt --write` (the real Ember lexer, parser, and formatter). Supports full Ember syntax and keeps comments. Files that do not parse are left unchanged with a warning, and the command still succeeds. |
+| `forge doc` | Generates `target/doc/index.md` from `///` doc comments on top-level functions, using `emberc doc` (the real Ember parser). Signatures include parameter and return types. |
+
+### Build cache and `target/` layout
+
+`forge build` is incremental. It hashes all `.emb` sources, `Forge.toml` build settings, and the `emberc` binary (path, size, mtime). When the hash is unchanged and the outputs exist, `emberc` is not run and the build prints `Fresh`. Any source or compiler change rebuilds and removes stale cache entries.
+
+`forge build` writes:
+
+```
+target/
+├── CACHEDIR.TAG                      # cache directory marker
+├── .fingerprint/
+│   └── <name>-<hash>.json            # inputs, compiler, artifact size, sources
+├── deps/
+│   └── <name>-<hash>.exe             # copy of the built artifact
+└── <optimization>/
+    └── <name>.exe                    # the runnable binary
+```
+
+`forge doc` adds `target/doc/index.md`. `forge clean` removes all of `target/`.
 
 ### Ember compiler discovery
 
-`forge check`, `forge build`, and `forge run` invoke `emberc`, found in this order:
+`forge check`, `forge build`, `forge run`, `forge fmt`, `forge test`, and `forge doc` invoke `emberc`, found in this order:
 
 1. The `EMBERC` environment variable (path to `emberc`/`emberc.exe`).
 2. `emberc` on `PATH`.
@@ -43,16 +62,14 @@ Package names must start with a lowercase ASCII letter and contain only lowercas
 
 `emberc` inherits Forge's stdout/stderr, so compiler diagnostics appear directly; a missing compiler or non-zero compiler exit is reported as a Forge error.
 
-### Built-in subset
+### Real compiler for every command
 
-`forge test`, `forge fmt`, and `forge doc` use a small self-contained Ember subset implementation in `forge-build`:
+`forge-build` no longer contains its own Ember lexer, parser, or evaluator. Every command that reads Ember source uses the real compiler:
 
-- Top-level `fn name(params) { ... }` and statements; `///` doc comments and `//` comments.
-- `let x = expr;`, `x = expr;`, `if`/`else`, `while`, `return`.
-- Strings, numbers, booleans; arithmetic, comparison, and logical operators; string concatenation with `+`.
-- Builtins: `print`, `assert(cond[, message])`, `len(string)`, `str(value)`.
-- Functions are called by name; arguments and return values are dynamically typed.
-- Execution is capped at 2,000,000 steps to stop runaway loops.
+- `forge check`, `forge build`, and `forge run` call `emberc check`, `emberc build`, and the built binary. They need `emberc` and `rustc`.
+- `forge fmt` calls `emberc fmt --write` for all files in one call. It needs `emberc` but no `rustc`.
+- `forge test` calls `emberc test <files...>` from the project directory. `emberc` parses, type-checks, and ownership-checks each test file with the real compiler, compiles a small harness (`rustc`) whose `main` runs each zero-argument `test_*` function with a panic catcher, and prints one `test <file>::<name> ... ok` or `... FAILED: <message>` line per test. `assert(cond)` or `assert(cond, message)` panics on failure.
+- `forge doc` calls `emberc doc <files...>` from the project directory. `emberc` parses each module with the real parser and prints a markdown section per file; `forge` adds the project header and writes `target/doc/index.md`.
 
 ## Package management
 
@@ -67,7 +84,7 @@ See [PACKAGE_MANAGER.md](PACKAGE_MANAGER.md).
 | `forge search <query>` | Search registry names and descriptions. |
 | `forge info <package>` | Show package description, versions, checksums, and dependencies. |
 | `forge tree` | Print the dependency tree from the lockfile (or a fresh resolution). |
-| `forge registry sync <url>` | Clone a git-hosted registry into `<forge_home>/registry`, or fast-forward pull an existing git registry. Replaces a non-git local registry only after backing it up. |
+| `forge registry sync <url>` | Set the registry. For a hosted HTTP registry URL (default is `https://forge-registry.vercel.app`), saves it to `<forge_home>/registry-url`. For a git URL or local path, clones/updates into `<forge_home>/registry` and uses that directory. Replaces a non-git local registry only after backing it up. |
 
 ## Cache management
 

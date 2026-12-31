@@ -95,14 +95,14 @@ fn main() {
 | Methods / traits | `trait Show { fn show(self) -> String }`, `impl Show for Point { ... }`, inherent `impl Point { ... }` |
 | Generics | `fn wrap<T>(x: T) -> Box<T> { ... }` |
 | Closures / functions | `let f = \|x: Int\| -> Int { return x * 2 }; f(21)`; type `fn(Int) -> Int` |
-| Match | `match opt { Opt::Some(v) => { print(v) } Opt::None => { } }` |
+| Match | `match opt { Opt::Some(v) => { print(v) } Opt::None => { } }`; a missing variant gives a warning |
 | Imports | `import "lib/math.emb" as m`, `import geo::vec` |
-| Concurrency | `let t = spawn(f, 1, 2)`, `await(t)`; `let c = channel()`, `send(c, v)`, `recv(c)` |
-| Control flow | `if cond { ... } else if ... { ... } else { ... }`, `while cond { ... }` |
+| Concurrency | `let t = spawn(f, 1, 2)`, `await(t)`; `let c = channel()`, `send(c, v)`, `recv(c)`, `close(c)` |
+| Control flow | `if` / `else if` / `else`, `while cond { ... }`, `loop { ... }`, `for i in a..b { ... }`, `for x in array { ... }`, `break`, `continue` |
 | Returns | `return expr`, bare `return`, `return` with nothing for `Unit` |
-| Built-ins | `print`, `print_debug`, `len`, `push`, `spawn`, `await`, `channel`, `send`, `recv` |
+| Built-ins | `print`, `print_debug`, `len`, `push`, `spawn`, `await`, `channel`, `send`, `recv`, `close`, `str`, `to_int`, `to_float`, `assert` |
 | Operators | `+ - * / %`, `== != < <= > >=`, `&& \|\| !`, unary `-`; overloadable via operator traits |
-| Comments | `// line` and `/* block */` |
+| Comments | `// line`, `/// doc line` (read by `emberc doc` and `forge doc`), `/* block */` |
 
 Full details live in [`docs/`](docs/):
 
@@ -189,6 +189,7 @@ or `NO_COLOR` (non-empty) to suppress it.
 | `examples/basics/main.emb` | recursion, `if`, `while`, `var`, string building, moves | six lines, ending in `fib works` |
 | `examples/types/main.emb` | primitives, literals, precedence, logic, escapes, shadowing | primitive values and debug forms |
 | `examples/control_flow/main.emb` | `if`/`else if`, `while`, recursion, loop flags | grade, Fibonacci, GCD, pair search |
+| `examples/loops/main.emb` | `for` over a range and an array, `loop`, `break`, `continue` | `0`, `1`, `2`, `6`, `4` |
 | `examples/match/main.emb` | enum patterns, bindings, wildcards, nested variants | shape descriptions and extracted values |
 | `examples/composites/main.emb` | structs, enums, arrays, nested assignment, generic composites | field values and debug forms |
 | `examples/generics/main.emb` | generic functions, structs, enums, inferred type arguments | generic values and unwraps |
@@ -289,9 +290,10 @@ Ember is a v0 language and implementation. Notable intentional limits:
 - **Trait bounds** are parsed and recorded (`<T: Show>`) but not enforced by
   type checking or monomorphization; **generic impls and generic methods** are
   not supported.
-- **`match` is not exhaustiveness-checked**; missing arms silently do nothing
-  at run time. Pattern matching is statement-only and arm bodies are blocks,
-  not expressions.
+- **`match` is not exhaustiveness-checked**; a missing variant gives a
+  warning (`emberc check`), and at run time missing arms silently do nothing.
+  Pattern matching is statement-only and arm bodies are blocks, not
+  expressions.
 - **No explicit generic arguments** in expressions (`id::<Int>(x)` does not
   exist); generic calls are inferred from argument types.
 - **No explicit borrow/lifetime syntax**: none. Ownership is inferred by the
@@ -308,8 +310,9 @@ Ember is a v0 language and implementation. Notable intentional limits:
   `-9223372036854775807 - 1`.
 - **Floats** do not support `%`, and `Float`/`String` values cannot be used
   where an `Int` is required; there is no implicit numeric conversion.
-- **No `break`, `continue`, `for`, or `loop`**; while loops only.
 - **External crates or LLVM backend**: generated code is compiled by `rustc`.
+- **No `for`-else, range step, or iterators**: `for` supports only `a..b`
+  (b excluded) and arrays.
 
 ## License
 

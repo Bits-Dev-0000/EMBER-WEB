@@ -49,7 +49,8 @@ fn main() {
 - `channel()` creates a fresh typed channel; the type parameter is inferred from use or written as `Channel<T>`.
 - `Channel<T>` is a **`Copy` shared handle**: passing it to a task or storing it does not move it. Two handles refer to the same channel.
 - `send(ch, value)` borrows the channel and moves the value into it. `recv(ch)` borrows the channel and blocks until a value arrives, returning it.
-- Channels are unbounded FIFO queues backed by threadsafe queue semantics. There is no `close`, no `select`, no timeout, and no `try_recv`.
+- Channels are unbounded FIFO queues. There is no `select`, timeout, or `try_recv`.
+- `close(ch)` marks the channel closed: later `send` panics with `channel closed`; `recv` returns values already queued, then panics with `channel closed`.
 - Operations on a closed channel panic with `channel closed`.
 - Channel equality compares handle identity (`Arc::ptr_eq`).
 
@@ -59,14 +60,14 @@ Ownership prevents data races at compile time: a non-`Copy` value moved into `sp
 
 ## Pros
 
-- A tiny concurrency surface: five builtins cover tasks and messaging.
+- A tiny concurrency surface: six builtins cover tasks, messaging, and closing.
 - The type system prevents sharing non-`Copy` data between parent and child.
 - Channels carry typed values, so no casting is needed.
 
 ## Cons
 
 - No thread pool: every `spawn` creates an OS thread.
-- No async syntax, no select, no channel close, no timeouts.
+- No async syntax, no select, no timeouts.
 - `recv` blocks; a program can hang waiting for a value.
 - `Task<T>` has surprising `Clone` and `PartialEq` behaviour.
 - Channel equality is handle identity, not structural equality of contents.
