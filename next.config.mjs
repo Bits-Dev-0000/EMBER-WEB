@@ -21,7 +21,6 @@ const DOC_REDIRECTS = [
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
-  output: 'standalone',
   async redirects() {
     return [
       { source: '/docs/LANGUAGE', destination: '/docs/ember/language', permanent: true },

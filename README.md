@@ -6,7 +6,6 @@ The official website and documentation for the **Ember** language and **Forge** 
 - **Styling:** Tailwind CSS v4 plus Fumadocs UI 17.
 - **Docs:** Fumadocs MDX 16 collections in `content/docs/` (Ember, Forge, and the Ember Book), searched through `/api/search`.
 - **Syntax highlighting:** Shiki (`rust` for `ember`, plain text for `text`/`console`/`powershell`/`ebnf`).
-- **Deployment:** Next.js standalone server in Docker, behind an Nginx reverse proxy, with an optional Certbot profile and Let's Encrypt TLS instructions.
 
 ## Project layout
 
@@ -42,15 +41,10 @@ ember-site/
 │   ├── install.ps1
 │   ├── install.sh
 │   └── sync-docs.mjs        Copies docs/examples from ../EMBER and ../FORGE
-├── nginx/
-│   ├── default.conf         HTTP reverse proxy to the Next server (active config)
-│   └── https.conf.example   HTTPS template for after certificate issuance
 ├── next.config.mjs          Redirects, example headers, Fumadocs MDX macro
 ├── source.config.ts         Fumadocs global MDX options
 ├── postcss.config.mjs
 ├── tsconfig.json
-├── Dockerfile
-├── docker-compose.yml
 ├── .env.example
 └── LICENSE                  Apache-2.0
 ```
@@ -100,7 +94,7 @@ npm run build
 
 ### Rebuilding download archives
 
-The archives in `public/downloads/` are committed static assets, so the site build and the Docker image do not need the source repos or Docker to package them. To rebuild them after changing `emberc` or `forge`, first produce the Linux musl binaries and the Windows binaries:
+The archives in `public/downloads/` are committed static assets. To rebuild them after changing `emberc` or `forge`, first produce the Linux musl binaries and the Windows binaries:
 
 ```bash
 # Windows binaries (run on Windows with the Rust GNU toolchain)
@@ -124,7 +118,7 @@ npm run build-downloads
 
 | Variable | Default | Notes |
 |---|---|---|
-| `NEXT_PUBLIC_REGISTRY_URL` | empty | Public URL of the separate Forge Registry frontend. When empty, Registry links are hidden in the navbar, footer, and home page. This is a build-time value: restart `npm run dev`, or rebuild the image with `docker compose up -d --build`, after changing it. |
+| `NEXT_PUBLIC_REGISTRY_URL` | empty | Public URL of the separate Forge Registry frontend. When empty, Registry links are hidden in the navbar, footer, and home page. This is a build-time value: restart `npm run dev`, or rebuild after changing it. |
 
 For local development, set it in `.env.local`:
 
@@ -132,83 +126,7 @@ For local development, set it in `.env.local`:
 NEXT_PUBLIC_REGISTRY_URL=http://localhost
 ```
 
-For Docker Compose, copy `.env.example` to `.env` and set `NEXT_PUBLIC_REGISTRY_URL` there. No domain is assumed by the site.
-
-## Quick start (Docker Compose)
-
-Requirements: Docker Engine with Compose v2.
-
-```bash
-cp .env.example .env           # optionally set NEXT_PUBLIC_REGISTRY_URL
-docker compose up -d --build
-curl -I http://localhost/
-```
-
-Open `http://localhost`. Only Nginx is exposed (ports 80 and 443); it proxies to the Next.js standalone server (`web:3000`). The Next server handles all routes, `/api/search`, and the static `/downloads/` and `/examples/` files; Nginx adds caching headers and forces `.emb` examples to UTF-8 plain text.
-
-Useful commands:
-
-```bash
-docker compose logs -f web nginx
-docker compose restart nginx
-docker compose down            # keeps ./certbot
-```
-
-## Deploying to a VPS
-
-1. **DNS:** create an `A` (and optionally `AAAA`) record for your domain, e.g. `ember.example.com`, pointing at the VPS public IP. Wait for it to resolve before requesting a certificate.
-2. **Firewall:** allow inbound TCP `22` (SSH), `80`, and `443`.
-3. **Install Docker Engine + Compose v2** on the VPS and copy this project to e.g. `/opt/ember-site`.
-4. **Configure:** `cp .env.example .env` and set `NEXT_PUBLIC_REGISTRY_URL` if you want links to a deployed Forge Registry (for example `https://registry.example.com`).
-5. **Start over HTTP first** so the ACME webroot challenge can be served:
-
-   ```bash
-   docker compose up -d --build
-   curl -I http://ember.example.com/
-   ```
-
-6. **Issue the certificate** (Let's Encrypt, HTTP-01 webroot):
-
-   ```bash
-   docker compose --profile tls run --rm certbot certonly \
-     --webroot -w /var/www/certbot \
-     -d ember.example.com \
-     --email admin@example.com \
-     --agree-tos --no-eff-email
-   ```
-
-   Certificates are written to `./certbot/conf/live/ember.example.com/`.
-
-7. **Enable HTTPS:** copy the template, replace every `ember.example.com` with your domain (server names and certificate paths), then reload Nginx:
-
-   ```bash
-   cp nginx/https.conf.example nginx/default.conf
-   # edit nginx/default.conf: ember.example.com -> your domain
-   docker compose restart nginx
-   ```
-
-   `nginx/https.conf.example` redirects HTTP to HTTPS except for `/.well-known/acme-challenge/`, enables TLS 1.2/1.3 and HTTP/2, and keeps the proxy, caching, and `.emb` plain-text handling.
-
-8. **Renewal:** Let's Encrypt certificates are valid for 90 days. `certbot renew` only renews when due. Add a daily cron job (or systemd timer) on the host, for example:
-
-   ```cron
-   17 3 * * * cd /opt/ember-site && docker compose --profile tls run --rm certbot renew --webroot -w /var/www/certbot --quiet && docker compose exec -T nginx nginx -s reload
-   ```
-
-   Test renewal without changing anything:
-
-   ```bash
-   docker compose --profile tls run --rm certbot renew --dry-run
-   ```
-
-### Updating the deployment
-
-```bash
-git pull
-docker compose up -d --build
-```
-
-`./certbot` stays on the host, so certificates survive rebuilds. Changing `NEXT_PUBLIC_REGISTRY_URL` also requires a rebuild, not just a restart.
+No domain is assumed by the site.
 
 ## License
 
