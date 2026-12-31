@@ -28,8 +28,8 @@ source (.emb)
 
 ## Diagnostics and exit codes
 
-- `error[phase]: message` followed by `--> line L, column C`.
-- One source span per diagnostic. No snippets, no carets, no filenames on import errors.
+- `error[phase]: message` followed by `--> file:L:C`, a source line with a `^` caret, and `= help:` when available.
+- One source span per diagnostic (no multi-span labels). Imported files and the root file tag diagnostics with their file path.
 - Exit codes: `0` success, `1` program/user error, `2` usage error.
 
 ## Pros
@@ -41,7 +41,7 @@ source (.emb)
 ## Cons
 
 - No incremental compilation or caching.
-- Only one diagnostic span per error, with limited context.
+- Only one diagnostic span per error; no multi-span labels or secondary notes.
 - Monomorphization and placeholder validation can produce errors in generic code you never call.
 - Generated Rust changes between releases.
 

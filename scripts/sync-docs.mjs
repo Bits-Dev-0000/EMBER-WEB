@@ -37,6 +37,11 @@ const DOCS = {
       title: 'Concurrency',
       description: 'Tasks, spawn and await, typed channels, thread-safety requirements, and limits.',
     },
+    'stdlib.md': {
+      source: 'EMBER/docs/STDLIB.md',
+      title: 'Standard library',
+      description: 'The ten embedded std:: modules: files, I/O, collections, strings, networking, time, processes, environment, shared state, and errors.',
+    },
     'compiler.md': {
       source: 'EMBER/docs/COMPILER.md',
       title: 'Compiler architecture',

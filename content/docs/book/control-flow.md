@@ -115,7 +115,7 @@ fn main() {
 - `match` is a statement. Each arm is `pattern => { ... }`.
 - Patterns support enum variant patterns (with nested bindings), plain bindings, and the wildcard `_`.
 - Matching clones the scrutinee, so matching does not move the value.
-- `emberc check` prints `warning[type]: non-exhaustive \`match\`: missing ...` when an enum variant has no arm and there is no wildcard or binding arm. The program still compiles, and an unmatched value does nothing at run time.
+- `emberc check` prints `warning[type]: non-exhaustive \`match\`: missing ...` when an enum variant has no arm and there is no wildcard or binding arm. Duplicate variant arms and arms after a catch-all arm print `warning[type]: unreachable match arm`. The program still compiles, and an unmatched value does nothing at run time.
 - An unqualified variant name resolves to the first enum that declares it.
 - There is no `if let` and no `let ... else`.
 

@@ -12,6 +12,7 @@ Commands:
 ```ember
 import "lib/math.emb" as m
 import geo::vec
+import std::string as text
 ```
 
 - `import "path/to/file.emb" as alias` loads a file relative to the importing file.
@@ -45,7 +46,8 @@ fn main() {
 - Each canonical file is loaded once, under the first alias that reached it.
 - Import cycles are rejected during the import phase.
 - Imports run before type checking; a failed import stops compilation at the first error.
-- There is no visibility system: everything declared in a file is visible through its alias. There is no standard library to import.
+- There is no visibility system: everything declared in a file is visible through its alias.
+- `import std::fs` (or `import "std/fs.emb"`) loads a built-in standard-library module instead of a file; see the [standard library chapter](/docs/book/stdlib).
 
 ### Multiple files and types
 
@@ -62,7 +64,7 @@ Imported structs, enums, and traits are referenced through the alias, for exampl
 - Aliases are mandatory at call sites even for frequent helpers.
 - There are no package-level module paths or `mod` declarations; file layout is the only structure.
 - No visibility or re-export keywords.
-- Error diagnostics for import failures report one span without file snippets.
+- Error diagnostics carry one span each; the CLI snippet shows only that line.
 
 ## Consistency implications
 

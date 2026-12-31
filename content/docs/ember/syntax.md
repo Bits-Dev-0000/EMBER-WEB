@@ -220,10 +220,11 @@ closure_params = IDENT ":" type { "," IDENT ":" type } [ "," ] ;
   variables, patterns, and import module paths. Struct, enum, trait, field,
   variant, parameter, and closure parameter names are plain identifiers.
 - **Generics** are allowed on functions, structs, and enums. A generic parameter
-  is an identifier with optional `: Trait + Trait2` bounds; bounds are parsed
-  and recorded on the AST but not enforced by type checking. Traits themselves
-  cannot declare generics. Impl headers accept and skip an optional `<...>`
-  generic argument list; generic impls are not supported by type checking.
+  is an identifier with optional `: Trait + Trait2` bounds; bounds are
+  validated against known traits and enforced on generic function calls.
+  Traits themselves cannot declare generics. Impl headers accept and skip an
+  optional `<...>` generic argument list; generic impls are not supported by
+  type checking.
 - **Traits** contain method signatures only: `fn name(params) [-> type]`, no
   body. Newlines, `;`, and `,` may separate/terminate signatures.
 - **Impls** have the form `impl [Trait for] Type { fn ... }`; an inherent impl
@@ -232,7 +233,9 @@ closure_params = IDENT ":" type { "," IDENT ":" type } [ "," ] ;
 - **Imports** are top-level only. `import "lib/math.emb"` or
   `import "lib/math"` names a file path (with or without `.emb`); `import
   geo::vec` names a module path (loaded as `geo/vec.emb`). An optional
-  `as alias` renames the module. See [`COMPILER.md`](COMPILER.md) for module
+  `as alias` renames the module. `import std::fs` (or `import "std/fs.emb"`)
+  loads a built-in standard-library module instead of a file; see
+  [`STDLIB.md`](STDLIB.md). See [`COMPILER.md`](COMPILER.md) for module
   resolution and scope rules.
 - **Struct/enum fields and variants** are separated by commas or newlines;
   trailing commas are accepted. Enum variant field type lists are

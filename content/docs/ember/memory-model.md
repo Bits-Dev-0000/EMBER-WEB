@@ -216,6 +216,8 @@ The generated Rust preserves these semantics:
   value semantics (`Borrow` expressions emit the inner expression with
   `.clone()` for non-`Copy` types; field/index reads clone in value contexts;
   `match` clones the scrutinee; captured variables are cloned).
+- `clone(x)` is an explicit copy: the ownership pass borrows `x` (so it stays
+  usable), and codegen emits `(x).clone()`. `clone` rejects `Task` values.
 - `String + String` emits a fresh concatenated `String`; assignment to a
   variable replaces the old binding.
 - Arrays are `Vec<T>`, structs/enums derive `Clone`, `Debug`, `PartialEq`, and
@@ -230,7 +232,12 @@ The generated Rust preserves these semantics:
 - There is no explicit borrow syntax, lifetime syntax, or user-defined
   `Copy`/`Clone`; all non-`Copy` movement is inferred by this pass.
 - A field/index read in Move mode marks the whole root local moved, not just
-  the accessed field/element, so partial moves are not tracked.
+  the accessed field/element, so partial moves are not tracked (no field-level
+  move tracking).
+- The ownership pass tracks moved locals per control-flow path (branches merge
+  moved sets; loops require moved values to be reassigned), but it is not a
+  full borrow checker: there is no mutable aliasing analysis and closures do
+  not track mutable borrows.
 - Writing through a field or index does not revive or re-mark the root; only
   the base/index liveness is checked, and the write itself does not change the
   root's moved state.

@@ -38,4 +38,4 @@ The book teaches and explains. The reference material is available separately:
 
 ## Status
 
-Ember 0.1.0 and Forge 0.1.0 are early releases. The language deliberately has no standard library, no `Result` type, and no macros. The final appendix, [Known Limits and Roadmap](/docs/book/known-limits), collects the remaining gaps in one place. Treat this book as a description of the current implementation, not a promise about a later one.
+Ember 0.1.0 and Forge 0.1.0 are early releases. The language deliberately has no macros. Its standard library is a small set of embedded `std::` modules described in [Standard Library Modules](/docs/book/stdlib), and `Option<T>` and `Result<T, E>` are built-in enums rather than a full error-handling system. The final appendix, [Known Limits and Roadmap](/docs/book/known-limits), collects the remaining gaps in one place. Treat this book as a description of the current implementation, not a promise about a later one.

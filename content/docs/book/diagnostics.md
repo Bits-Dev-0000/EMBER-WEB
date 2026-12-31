@@ -9,12 +9,18 @@ All compiler diagnostics share one format, one phase name, and one source span.
 
 ```console
 error[type]: mismatched types: expected `Int`, found `String`
-  --> src/main.emb line 7, column 15
+  --> src/main.emb:7:15
+  |
+7 |     let x: Int = "text"
+  |                  ^
+  = help: change the value or the type annotation
 ```
 
 - The bracket names the phase that produced the diagnostic.
-- The location line names the line and column, both 1-based.
-- There are no source snippets and no carets. Import errors do not name a file.
+- The location line names `file:line:column`, both numbers 1-based. Imported files and the root file tag their diagnostics with the file path.
+- The CLI shows the source line and a `^` caret under the span, and prints a `= help:` suggestion when the compiler has one.
+- One span per diagnostic: there are no multi-span labels.
+- Plain `Display` of `Diagnostic` prints the message, location, and help line without the snippet; the CLI adds the snippet when it can read the file.
 
 ## Phases
 
@@ -59,9 +65,8 @@ Colour is controlled by the terminal and environment: `EMBER_COLOR` forces colou
 
 ## Cons
 
-- No snippet or caret means you must open the file and count columns.
-- One span per error makes two-place errors (mismatched types, moves) point at one side only.
-- Import errors lack a filename in the output.
+- One span per error makes two-place errors (mismatched types, moves) point at one side only; there are no multi-span labels.
+- The snippet shows only the single line of the span.
 
 ## Consistency implications
 

@@ -81,16 +81,19 @@ linked into the compiler; it is only a source template for generated code.
 - `Span { start, end, line, col }` — `start`/`end` are character offsets;
   `line`/`col` are 1-based. `Span::new`, `Span::join` (covers first through
   second), `Span::default()` (zero span, no location).
-- `Diagnostic { phase: &'static str, message: String, span: Option<Span> }`;
-  `Diagnostic::new(phase, message, span)`.
+- `Diagnostic { phase: &'static str, message: String, span: Option<Span>, file: Option<String>, help: Option<String> }`;
+  `Diagnostic::new(phase, message, span)` (with `file: None, help: None`).
+  Builders `.with_file(path)` and `.with_help(text)` attach a filename and a
+  suggestion.
   - `Display` produces:
-    - with a span whose line > 0:
-      `error[<phase>]: <message>\n  --> line <line>, column <col>`
-    - otherwise: `error[<phase>]: <message>`
+    - with a span whose line > 0: `error[<phase>]: <message>\n  --> <location>`
+      where `<location>` is `<file>:<line>:<col>` when `file` is set, or
+      `line <line>, column <col>` otherwise
+    - then, when `help` is set: `\n  = help: <help>`
   - `render_colored(color: bool) -> String`: with `false`, identical to
-    `Display`; with `true`, bold red `error[<phase>]`, bold message, and a cyan
-    `  --> line <line>, column <col>` line (omitted when there is no span or
-    line is 0). See [Diagnostics and color](#diagnostics-and-color).
+    `Display`; with `true`, bold red `error[<phase>]`, bold message, a cyan
+    `  --> ...` line, and a cyan `= help:` line. See
+    [Diagnostics and color](#diagnostics-and-color).
 - Surface AST (`syntax`):
   - `Program { items, structs, enums, traits, impls, imports }`, `FnDecl`,
     `Param`, `GenericParam { name, bounds, span }`, `StructDecl`,
@@ -234,7 +237,11 @@ Library (`ember_compiler`):
 Before type checking, `ember-compiler` flattens every imported module into the
 root `Program`:
 
-1. Imports in a parsed file are resolved relative to that file's directory:
+1. Imports whose path starts with `std::` or `std/` resolve against the
+   embedded standard-library sources in `std_lib.rs` (see
+   [`STDLIB.md`](STDLIB.md)); they are parsed and rewritten like any other
+   module under the virtual path `<std>/<name>.emb`. Any other import is
+   resolved relative to the importing file's directory:
    - `import "lib/math.emb" as m` loads `lib/math.emb`. A quoted path without
      an extension gets `.emb` appended (`import "lib/math"` → `lib/math.emb`);
      a quoted path with another extension is loaded as written.
@@ -289,20 +296,24 @@ a message, and an optional span. Plain rendering:
 
 ```text
 error[ownership]: use of moved value `user`
-  --> line 9, column 19
+  --> src/main.emb:9:19
+  |
+9 |     let b = greet(user)
+  |                   ^
+  = help: clone it first with `clone(x)`, assign a new value, or avoid the earlier move
 ```
 
-`Diagnostic::render_colored(true)` renders the same information with ANSI
-escapes:
+The library `Diagnostic` itself prints the message, location, and help line.
+The `emberc` CLI reads the source file for each diagnostic and adds the source
+snippet and caret line. Files loaded as imports tag their parse errors with the
+imported file path, and file-based checks/warnings are tagged with the root
+path, so import and module errors name the file. When the file cannot be read
+(e.g. diagnostics from an in-memory source string), only the location line is
+shown. `Diagnostic::render_colored(true)` renders the same pieces with ANSI
+escapes.
 
-```text
-\x1b[1;31merror[ownership]\x1b[0m: \x1b[1muse of moved value `user`\x1b[0m
-  \x1b[36m--> line 9, column 19\x1b[0m
-```
-
-There are no source snippets, carets, or underline spans; diagnostics are one
-location per error. Multiple diagnostics from type checking or ownership are
-printed in order, one per line (the CLI adds a trailing newline).
+Diagnostics carry one span each (no multi-span labels). Multiple diagnostics
+from type checking or ownership are printed in order.
 
 The CLI decides whether to colorize in `use_color()`:
 
@@ -480,22 +491,23 @@ to `PATH` or invoke `cargo` by full path; `emberc` finds `rustc` in
 
 - No incremental compilation or caching: every `build` re-parses, re-imports,
   re-checks, and re-emits Rust, then invokes `rustc`.
-- Imports are resolved relative to the importing file; there is no package
-  manager, standard library module, include path configuration, or visibility
+- Imports are resolved relative to the importing file; the only built-in
+  modules are the embedded `std::*` sources (see [`STDLIB.md`](STDLIB.md)).
+  There is no package manager, include path configuration, or visibility
   system.
 - Each canonical file is loaded once under the first alias that reaches it;
   importing it again under another alias points references at the first
   prefix. Import cycles are rejected.
-- Diagnostics are single-span line/column messages with no source snippets or
-  carets. Diagnostics do not include a filename, so errors in imported files
-  are indistinguishable from root-file errors by location alone. Usage errors
-  are never colored.
+- Diagnostics carry one span each; the CLI adds one source line and caret,
+  not full multi-span labels or secondary notes. Usage errors are never
+  colored.
 - The generated Rust is not intended as a stable API or for hand editing.
 - `emberc build` does not create parent directories for the output path; a bad
   path surfaces as a `rustc`/I/O error.
 - Temporary file names use process id and system time in nanoseconds;
   concurrent invocations in one process could collide in principle.
 - Structs/enums with function-typed fields fail Rust's derives in the backend;
-  trait bounds are parsed but not enforced; generic impls/methods and explicit
+  trait bounds are checked at generic call sites but not used for generic-body
+  dispatch; generic impls/methods and explicit
   call-site generic arguments are unsupported. See
   [`LANGUAGE.md`](LANGUAGE.md) and [`TYPE_SYSTEM.md`](TYPE_SYSTEM.md).

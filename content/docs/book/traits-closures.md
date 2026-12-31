@@ -41,8 +41,8 @@ fn main() {
 - `trait Name { fn method(self, ...) -> Type }` declares required methods.
 - `impl Trait for Type { ... }` provides them. `impl Type { ... }` adds inherent methods.
 - Methods take `self` as the first parameter and borrow the receiver; other parameters follow normal value/move rules.
-- Trait implementation **completeness is not checked**: a missing method is not reported as an error at the impl site.
-- Built-in operator traits overload operators: `Add` (`+`), `Sub` (`-`), `Mul` (`*`), `Div` (`/`), `Rem` (`%`), `Eq` (`==`, `!=`), and `Ord` (`<`, `<=`, `>`, `>=`). The compiler looks up a method named `add`, `sub`, `mul`, `div`, `rem`, `eq`, or `lt` on the operand type. Comparison methods must return `Bool`. Overloaded operands are passed borrowed, so `a + b` does not move `a` or `b`.
+- Trait impls are validated: every trait method must be present (`missing method ...`), extra methods are rejected (`method ... is not declared in trait ...`), and parameter/return types must match (`method ... does not match trait ...`). Implementing the same trait twice for one type reports `conflicting trait implementation`.
+- Built-in operator traits overload operators: `Add` (`+`), `Sub` (`-`), `Mul` (`*`), `Div` (`/`), `Rem` (`%`), `Eq` (`==`, `!=`), and `Ord` (`<`, `<=`, `>`, `>=`). The compiler looks up a method named `add`, `sub`, `mul`, `div`, `rem`, `eq`, or `lt` on the operand type. The impl must define that method with `self` plus one argument; arithmetic methods must return `Self`, comparison methods must return `Bool`. Overloaded operands are passed borrowed, so `a + b` does not move `a` or `b`.
 
 ### Function values and closures
 
@@ -68,7 +68,7 @@ fn main() {
 - Function types are written `fn(A, B) -> R` (or `fn(A)` for `Unit`).
 - Non-generic functions can be passed, stored, and spawned as values.
 - Closures are **block-bodied**: `|params| -> ReturnType { ... }`. Expression-bodied closures (`|x| x + 1`) are rejected.
-- Closures capture referenced outer locals. Non-`Copy` captures are cloned on read in generated code; capturing or closing over a moved value is a compile error. Assigning to a captured binding is rejected at compile time.
+- Closures capture referenced outer locals. Non-`Copy` captures are cloned on read in generated code; capturing or closing over a moved value is a compile error. Assigning to a captured binding is rejected at compile time. Use `clone(x)` to make an explicit independent copy before a move.
 - Generic functions cannot be used as values.
 
 ## Pros
@@ -79,15 +79,14 @@ fn main() {
 
 ## Cons
 
-- Missing trait methods are not caught at the impl block.
-- No trait objects, no generic methods, and no generic `impl` blocks.
+- No trait objects, no generic methods, and no generic `impl` blocks; bounds on generics check impls at generic call sites but do not allow trait method calls through the bound inside a generic body.
 - Closures cannot mutate captured variables, and cloning non-`Copy` captures can be expensive.
 - Expression-bodied closures are not accepted.
 
 ## Consistency implications
 
-Because methods borrow `self`, closures that capture a non-`Copy` receiver clone it, so the original and the captured copy are independent. Because trait bounds on generics are not enforced, trait method calls must go through concrete types. Because generic functions cannot be values, higher-order APIs take closures (`fn` types) or concrete functions instead.
+Because methods borrow `self`, closures that capture a non-`Copy` receiver clone it, so the original and the captured copy are independent. Because trait bounds on generics are checked only at call sites, trait method calls must go through concrete types. Because generic functions cannot be values, higher-order APIs take closures (`fn` types) or concrete functions instead.
 
 ## Effects
 
-Use traits for readable method contracts and for operator overloading on math-like types. Keep closures small and prefer explicit capture-free functions when passing behaviour. Do not rely on the compiler to tell you a trait method is missing — test each implementation.
+Use traits for readable method contracts and for operator overloading on math-like types. Keep closures small and prefer explicit capture-free functions when passing behaviour. The compiler checks trait impls and bounds at call sites; still test each implementation's behaviour.

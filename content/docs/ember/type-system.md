@@ -117,6 +117,11 @@ against the selected instantiation, and errors include `unknown enum variant
 `recursive enum \`List\` is not supported`. Duplicate enums are reported as
 `duplicate enum \`Opt\``.
 
+`Option<T>` (`Some(T)`, `None`) and `Result<T, E>` (`Ok(T)`, `Err(E)`) are
+built-in generic enums. They are injected into the checker before type
+checking; a user-declared enum with the same name takes precedence, and an
+unqualified variant prefers a user enum over a built-in one.
+
 Unqualified variant names resolve to the first enum in the program that
 declares a variant with that name; use `Enum::Variant` (or, across modules,
 `alias::Enum::Variant`) to disambiguate.
@@ -163,9 +168,14 @@ fn first<T>(xs: [T]) -> T {
   generic arguments in expressions (`id::<Int>(x)`) are not supported.
 - Generic declarations are validated even when unused, using placeholder `Int`
   arguments, which catches recursive declarations and bad field types.
-- Generic parameters may record trait bounds (`<T: Show>`), but bounds are not
-  enforced during type checking or monomorphization. Generic `impl` blocks and
-  generic methods are rejected (`generic method \`f\` is not supported`).
+- Generic parameters may record trait bounds (`<T: Show>`). Bound names are
+  validated against declared and built-in traits (`unknown trait \`X\` in
+  bound for \`T\``). At each generic function call, every concrete type
+  argument must have an `impl Trait for Type`; otherwise the checker reports
+  `type \`Int\` does not implement trait \`Show\` (required by bound \`T:
+  Show\`)` with a help line. Bounds are not used for method lookup inside the
+  generic body. Generic `impl` blocks and generic methods are rejected
+  (`generic method \`f\` is not supported`).
 
 ## Traits and impls
 
@@ -198,8 +208,14 @@ operator traits; an unknown trait reports `unknown trait \`Nope\``. Inherent
 impls (`impl Type`) add methods without a trait. Methods are stored on the
 receiver type and called with `.method(args)`; `self` resolves to that type.
 
-The checker does not verify that a trait impl defines every method in the
-trait, nor that `self` is the first parameter. Method errors include
+Each trait impl is validated: a missing trait method reports `missing method
+\`show\` in \`impl Show for Point\``, an extra method reports `method \`x\` is
+not declared in trait \`Show\``, and a signature mismatch reports `method
+\`show\` does not match trait \`Show\`: expected \`(Point) -> String\`, found
+...`. Implementing the same trait twice for one type reports `conflicting trait
+implementation: \`impl Show for Point\` is already defined`. Built-in operator
+traits require their method name, two parameters, and the return type (`Self`
+for arithmetic, `Bool` for `Eq`/`Ord`). Method errors include
 `duplicate method \`f\` on \`S\``, `no method \`missing\` for type \`S\``,
 `method \`get\` expects 0 arguments, found 1`, and `mismatched types in
 receiver of \`get\`: expected \`S\`, found \`Int\``. Methods on generic types are
@@ -328,19 +344,28 @@ against the scrutinee type:
   arguments, found 1`, `mismatched types in match pattern: expected \`A\`,
   found \`B\``).
 
-There is no exhaustiveness check; an empty match never counts as returning,
-while a non-empty match counts as returning only when every arm's block
-returns.
+`match` on an enum is checked for coverage: a missing variant gives a
+`warning[type]: non-exhaustive \`match\`: missing ...` unless a wildcard or
+binding arm is present. Nested variant patterns only count as covering a
+variant when all nested fields are irrefutable (bindings or wildcards). An arm
+after a catch-all arm, or a duplicate arm that covers an already covered
+variant, gives `warning[type]: unreachable match arm`. An empty match never
+counts as returning, while a non-empty match counts as returning only when
+every arm's block returns.
 
 ## Known type-system limits
 
-- Trait bounds are parsed but not enforced; no trait objects or dynamic
-  dispatch beyond function values and method lookup.
+- No trait objects or dynamic dispatch beyond function values and method
+  lookup; trait bounds are not used for generic-body method resolution.
 - No generic impls, generic methods, or explicit generic arguments at call
   sites.
-- No `match` exhaustiveness checking and no trait-impl completeness check.
-- No tuples, maps, string indexing/methods, user `Copy`/`Clone`, or implicit
-  numeric conversions.
+- `match` exhaustiveness and reachability are warnings, not errors; pattern
+  matching has no literal patterns, guards, or `match` expressions.
+- No field-level move tracking, full borrow checker, or mutable aliasing
+  analysis.
+- No tuples, maps, string indexing/methods, user `Copy`/`Clone` traits (use
+  the `clone(x)` built-in), or implicit numeric conversions.
 - Structs/enums with function-typed fields fail Rust's derives
   (`Arc<dyn Fn>` lacks `Debug`/`PartialEq`/`PartialOrd`).
-- Type errors are single-span diagnostics without cross-reference notes.
+- Diagnostics carry one span each (no multi-span labels); the CLI adds a
+  source snippet, caret, filename, and `= help:` suggestions.

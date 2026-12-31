@@ -38,18 +38,27 @@ Hello, Developer
   non-`Copy` result in move mode moves the root value.
 - **Generics, traits, and operator overloading**: generic functions/structs/
   enums are monomorphized per concrete use; user traits and `impl` blocks
-  define methods; built-in operator traits (`Add`, `Sub`, `Mul`, `Div`, `Rem`,
-  `Eq`, `Ord`) overload operators on user types.
+  define methods; trait bounds on generics are checked at call sites; impl
+  signatures and missing methods are validated; duplicate trait impls are
+  rejected; built-in operator traits (`Add`, `Sub`, `Mul`, `Div`, `Rem`, `Eq`,
+  `Ord`) overload operators on user types.
+- **Built-in `Option` and `Result` enums**: `Option<T> { Some(T), None }` and
+  `Result<T, E> { Ok(T), Err(E) }` are available without declaring them (a
+  user-declared enum with the same name wins).
 - **Closures and function values**: `|x: Int| -> Int { ... }` values with the
   type `fn(Int) -> Int`; functions can be passed, stored, and spawned.
 - **Pattern matching**: `match` accepts any scrutinee with variant, binding,
-  and `_` patterns (matching is non-exhaustive; unmatched fallthrough is a
-  no-op).
+  `_`, and nested variant patterns; missing variants and unreachable arms are
+  reported as warnings (unmatched fallthrough is a no-op at run time).
 - **Multi-file modules**: `import "path/to/module.emb"` or
   `import a::b` with optional `as alias`.
+- **Standard library modules**: ten embedded modules loaded with
+  `import std::fs` (also `io`, `collections`, `string`, `net`, `time`,
+  `process`, `env`, `sync`, `error`). See [`docs/STDLIB.md`](docs/STDLIB.md).
 - **Concurrency**: tasks from `spawn(f, args...)` + `await(task)` and typed
   channels from `channel()`, `send(ch, value)`, `recv(ch)`.
-- **Colored diagnostics**: `error[phase]` messages with source locations, ANSI
+- **Colored diagnostics**: `error[phase]` messages with `file:line:column`
+  locations, source snippets with a `^` caret, `= help:` suggestions, and ANSI
   color on interactive terminals and opt-in/opt-out environment variables.
 - **Native output**: the compiler emits standalone Rust and invokes `rustc`
   to produce an executable. The runtime is embedded in the generated file, so
@@ -93,14 +102,15 @@ fn main() {
 | Assignment | `x = x + 1` (`var` variables), `s.f = v`, `arr[i] = v` |
 | Composite types | `struct Point { x: Int, y: Int }`, `enum Opt<T> { Some(T), None }`, `[Int]` / `Array<Int>` |
 | Methods / traits | `trait Show { fn show(self) -> String }`, `impl Show for Point { ... }`, inherent `impl Point { ... }` |
-| Generics | `fn wrap<T>(x: T) -> Box<T> { ... }` |
+| Generics | `fn wrap<T>(x: T) -> Box<T> { ... }`; bounds `fn show<T: Show>(x: T)` |
+| Built-in enums | `Option<T>` (`Some`, `None`), `Result<T, E>` (`Ok`, `Err`) |
 | Closures / functions | `let f = \|x: Int\| -> Int { return x * 2 }; f(21)`; type `fn(Int) -> Int` |
 | Match | `match opt { Opt::Some(v) => { print(v) } Opt::None => { } }`; a missing variant gives a warning |
-| Imports | `import "lib/math.emb" as m`, `import geo::vec` |
+| Imports | `import "lib/math.emb" as m`, `import geo::vec`, `import std::fs` |
 | Concurrency | `let t = spawn(f, 1, 2)`, `await(t)`; `let c = channel()`, `send(c, v)`, `recv(c)`, `close(c)` |
 | Control flow | `if` / `else if` / `else`, `while cond { ... }`, `loop { ... }`, `for i in a..b { ... }`, `for x in array { ... }`, `break`, `continue` |
 | Returns | `return expr`, bare `return`, `return` with nothing for `Unit` |
-| Built-ins | `print`, `print_debug`, `len`, `push`, `spawn`, `await`, `channel`, `send`, `recv`, `close`, `str`, `to_int`, `to_float`, `assert` |
+| Built-ins | `print`, `print_debug`, `len`, `push`, `spawn`, `await`, `channel`, `send`, `recv`, `close`, `str`, `to_int`, `to_float`, `assert`, `clone` |
 | Operators | `+ - * / %`, `== != < <= > >=`, `&& \|\| !`, unary `-`; overloadable via operator traits |
 | Comments | `// line`, `/// doc line` (read by `emberc doc` and `forge doc`), `/* block */` |
 
@@ -112,6 +122,7 @@ Full details live in [`docs/`](docs/):
 - [`docs/MEMORY_MODEL.md`](docs/MEMORY_MODEL.md) — moves, borrows, loops
 - [`docs/CONCURRENCY.md`](docs/CONCURRENCY.md) — tasks, channels, runtime behavior
 - [`docs/COMPILER.md`](docs/COMPILER.md) — pipeline, modules, crates, CLI, testing
+- [`docs/STDLIB.md`](docs/STDLIB.md) — standard library modules (`std::fs`, `std::io`, `std::collections`, `std::string`, `std::net`, `std::time`, `std::process`, `std::env`, `std::sync`, `std::error`)
 
 ## Compiler pipeline
 

@@ -9,21 +9,21 @@ Ember 0.1.0 and Forge 0.1.0 are early releases. This appendix lists what the cur
 
 | Missing feature | Current behaviour | Workaround |
 | --- | --- | --- |
-| Standard library | No stdlib modules and no visibility keywords. | Write helpers in your own files and import them. |
+| Standard library | Ten embedded `std::` modules (`fs`, `io`, `collections`, `string`, `net`, `time`, `process`, `env`, `sync`, `error`); no visibility keywords and no open-file/buffered-I/O handle types. `Map`/`Set` are ordered arrays with linear search; `std::sync` shares `Int`/`Bool` handles; `std::net` is blocking only. | Use the `std::` modules for common tasks and write helpers in your own files for anything missing. |
 | I/O builtins | No input, file, or exit builtins. | Use `print`/`print_debug` for output. Programs end by returning from `main` or by panicking. |
-| `Result` / `panic!` / `?` | No error type or propagation syntax. | Return sentinel values or `Bool` flags; guard indexing. |
+| `Result` / `panic!` / `?` | `Option<T>` and `Result<T, E>` are built-in enums and `std::error` adds an `Error` value plus `Result` helpers, but there is no `?` propagation or `panic!` builtin. | Return `Option`/`Result` and `match` on them, or use sentinel values or `Bool` flags; guard indexing. |
 | `HashMap`, tuples | Not in the type system. | Use parallel arrays or structs; return through structs. |
 | `for`-else, range step, iterators | `for` supports only `a..b` ranges (end excluded) and arrays. | Use `while` with a manual index for other patterns. |
 | `if let`, `let ... else` | Not parsed. | Use `match` or nested `if`. |
-| `match` exhaustiveness error | Missing variants give a warning (`emberc check`); unmatched values do nothing at run time. | Cover every variant or add a `_ => { }` arm. |
+| `match` exhaustiveness error | Missing variants and unreachable arms give warnings (`emberc check`); unmatched values do nothing at run time. | Cover every variant or add a `_ => { }` arm. |
 | `async`/`await` syntax | Only `spawn`/`await` builtins. | Use tasks and channels. |
 | Channel `select` / timeout / try_recv | Only blocking `recv`, `send`, `close`. | Use a known number of messages; close the channel when done. |
 | `String` parsing to numbers | `str`, `to_int`, and `to_float` convert numbers to text and between `Int` and `Float`, but no `String` -> number conversion. | Write a small parser with `len` and indexing workarounds. |
 | Trait objects, generic impls, generic methods | Not supported. | Use concrete types and inherent methods. |
-| Trait bounds | Parsed but not enforced; impl completeness unchecked. | Test trait implementations; keep bounds for documentation only. |
+| Trait bound dispatch | Bounds are checked at generic call sites and trait impl signatures/missing methods are validated, but generic bodies cannot call trait methods through a bound. | Use concrete types or inherent methods inside generic bodies. |
 | Macros, `unsafe`, attributes | Not supported. | Write plain functions. |
-| Explicit borrow/lifetime syntax | No `&`; borrows are inferred. | Pass values by move or use borrowing builtins. |
-| User `Copy`/`Clone` | Not allowed. | Composite types always move; rebuild values from fields. |
+| Explicit borrow/lifetime syntax | No `&`; borrows are inferred and there is no full borrow checker or mutable aliasing pass; moves are tracked per root local, not per field. | Pass values by move or use borrowing builtins. |
+| User `Copy`/`Clone` traits | Not allowed as traits. | Composite types always move; use the `clone(x)` built-in for an explicit copy. |
 | Implicit numeric conversion | None. | Use `to_int`, `to_float`, and `str`. |
 | String indexing/methods | None; no char literals, no raw/multiline strings. | Build strings with `+`, measure with `len`, inspect by loop over copies. |
 | Recursive structs/enums | Rejected. | Redesign as non-recursive composites. |
@@ -38,7 +38,7 @@ Ember 0.1.0 and Forge 0.1.0 are early releases. This appendix lists what the cur
 
 - **No incremental compilation in `emberc`.** Every `emberc build` invokes `rustc` from scratch; `forge build` adds a fingerprint cache.
 - **Generated Rust is not stable.** Do not depend on `emit-rust` output across versions.
-- **Diagnostics are minimal.** One span, no snippet, no caret, no filename on import errors.
+- **Diagnostics are single-span.** The CLI shows `file:line:column`, one source line with a `^` caret, and `= help:` when available; there are no multi-span labels.
 - **Multi-file modules** load each canonical file once under the first alias; cycles are rejected.
 - **`forge test` compiles each test file with `rustc`** because it uses the real Ember compiler through `emberc test`. Test files need no `main`; they can use the full language.
 - **`forge fmt` and `forge doc`** call `emberc fmt` and `emberc doc` and use the real Ember parser. Formatting and docs need no `rustc`.

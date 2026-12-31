@@ -155,8 +155,10 @@ for x in [10, 20] {
 ```
 
 `match` on an enum gives a `warning[type]` from `emberc check` when a variant
-has no arm and there is no wildcard or binding arm; the program still compiles
-and an unmatched value does nothing at run time.
+has no arm and there is no wildcard or binding arm. Arms after a catch-all arm
+(`_` or a binding) and duplicate arms that cover the same variant again give
+`unreachable match arm` warnings. The program still compiles and an unmatched
+value does nothing at run time.
 
 Bare `return` (or `return` with no following expression) returns `Unit`; a
 bare `return` may be written before `}`, `;`, or at the end of a block.
@@ -209,8 +211,12 @@ fn main() {
 Variants are constructed with `EnumName::Variant` or `EnumName::Variant(value,
 ...)`. Unqualified variant names resolve when the variant is unambiguous in
 scope; cross-module variants should be written fully qualified as
-`alias::Enum::Variant`. Match is statement-only and not exhaustiveness-checked:
-unmatched values do nothing at run time.
+`alias::Enum::Variant`. Match is statement-only: missing variants give a
+warning (not an error), and unmatched values do nothing at run time.
+
+Two enums are built in and need no declaration: `Option<T>` with `Some(T)` and
+`None`, and `Result<T, E>` with `Ok(T)` and `Err(E)`. A user-declared enum with
+the same name replaces the built-in one.
 
 ### Arrays
 
@@ -256,10 +262,12 @@ fn main() {
 Generics are monomorphized per concrete use: each generic function call and
 each concrete struct/enum instantiation produces a specialized version. Type
 arguments are inferred from the call/context; explicit generic arguments in
-expressions (for example `id::<Int>(x)`) are not supported. Optional trait
-bounds (`<T: Show>`) are parsed and recorded but are not enforced, and generic
-`impl` blocks and generic methods are not supported. Recursive struct or enum
-definitions are rejected.
+expressions (for example `id::<Int>(x)`) are not supported. Trait bounds
+(`<T: Show>`) are checked when a generic function is called: the concrete type
+argument must have an `impl Trait for Type` block, otherwise the call reports
+`type ... does not implement trait ...`. Unknown bound names and conflicting
+trait impls are rejected. Generic `impl` blocks and generic methods are not
+supported. Recursive struct or enum definitions are rejected.
 
 ## Traits, methods, and operator overloading
 
@@ -296,9 +304,13 @@ fn main() {
 ```
 
 Methods are called with `.method(args)`. Inside a method, `self` refers to the
-receiver (and `Self` in types resolves to the impl target). Trait method
-coverage is not checked: implementing a trait does not verify that every
-declared method is present.
+receiver (and `Self` in types resolves to the impl target). Trait impls are
+validated: every trait method must be present, methods must be declared by the
+trait, and parameter/return types must match (`missing method ...`, `method ...
+is not declared in trait ...`, `method ... does not match trait ...`).
+Implementing the same trait twice for one type reports `conflicting trait
+implementation`. Built-in operator traits require their method name and return
+type (`add` returns `Self`, `eq`/`lt` return `Bool`).
 
 Operators on user types are overloaded through built-in operator traits:
 `Add` (`+`), `Sub` (`-`), `Mul` (`*`), `Div` (`/`), `Rem` (`%`), `Eq` (`==`,
@@ -357,6 +369,7 @@ postfix chain directly (`|...| { ... }(x)` is not a call form).
 | `to_float(int)` | converts an `Int` to `Float` |
 | `assert(cond)` | panics with `assertion failed` when `cond` is `false` |
 | `assert(cond, message)` | panics with `message` (a `String`) when `cond` is `false` |
+| `clone(value)` | borrows `value` and returns an independent copy of the same type; rejects `Task` |
 
 Built-in names cannot be redefined. `print` uses display formatting for
 primitives and debug formatting for aggregates. `spawn`, `await`, `channel`,
@@ -403,12 +416,22 @@ Compile errors are reported with a phase (`lex`, `parse`, `import`, `type`,
 `ownership`), a message, and a line/column when a source span is available.
 See [`COMPILER.md`](COMPILER.md) for the error format and CLI behaviour.
 
-Ember v0 intentionally omits: trait-bound enforcement, generic impls/methods,
-explicit generic arguments at call sites, `match` exhaustiveness errors (only
-a warning), explicit borrow/lifetime syntax, user-defined `Copy`/`Clone`,
-tuples and maps, range steps, nested functions, expression-bodied closures,
-string indexing or methods, and implicit numeric conversions (use `str`,
-`to_int`, and `to_float`). `///` doc comments are read by the doc commands,
+Compile diagnostics include `file:line:column`, a source line with a `^`
+caret, and `= help:` suggestions where the compiler has advice.
+
+The standard library is available as embedded modules imported with
+`import std::fs`, `import std::io`, `import std::collections`,
+`import std::string`, `import std::net`, `import std::time`,
+`import std::process`, `import std::env`, `import std::sync`, and
+`import std::error`. See [`STDLIB.md`](STDLIB.md) for every function.
+
+Ember v0 intentionally omits: generic impls/methods, explicit generic
+arguments at call sites, `match` exhaustiveness errors (only a warning),
+explicit borrow/lifetime syntax, user-defined `Copy`/`Clone` traits (use the
+`clone(x)` built-in), field-level move tracking, full borrow checking,
+multi-span diagnostics, tuples and maps, range steps, nested functions,
+expression-bodied closures, string indexing or methods, and implicit numeric
+conversions (use `str`, `to_int`, and `to_float`). `///` doc comments are read by the doc commands,
 not by the lexer. Structs/enums containing function-typed fields fail Rust's
 derives because `Arc<dyn Fn>` does not implement `Debug`/`PartialEq`/
 `PartialOrd`.

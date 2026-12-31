@@ -3,7 +3,7 @@ title: "Appendix C: Built-in Functions"
 description: "The builtins, their exact argument rules, and their return types."
 ---
 
-Ember has fourteen built-in functions. They are ordinary identifiers with special meaning in type checking and cannot be redefined.
+Ember has fifteen built-in functions. They are ordinary identifiers with special meaning in type checking and cannot be redefined. Many more operations live in the [standard library modules](/docs/book/stdlib) (`std::fs`, `std::io`, `std::collections`, `std::string`, `std::net`, `std::time`, `std::process`, `std::env`, `std::sync`, `std::error`), which wrap reserved native `std_*` built-ins.
 
 ## Reference
 
@@ -23,6 +23,7 @@ Ember has fourteen built-in functions. They are ordinary identifiers with specia
 | `to_int(value)` | Truncates a `Float` to `Int`. | Borrows `value`. |
 | `to_float(value)` | Converts an `Int` to `Float`. | Borrows `value`. |
 | `assert(cond)` / `assert(cond, message)` | Panics with `assertion failed` or `message` when `cond` is `false`. Result `Unit`. | Borrows its arguments. |
+| `clone(value)` | Returns an independent copy of `value` with the same type. Rejects `Task`. | Borrows `value`. |
 
 ## Detailed rules
 
@@ -76,11 +77,18 @@ Ember has fourteen built-in functions. They are ordinary identifiers with specia
 - `assert(cond, message)` takes a `Bool` and a `String`. If the condition is `false`, the program panics with `message`.
 - `assert` is used by `emberc test` and `forge test`, and is available in normal programs.
 
+### clone
+
+- `clone(value)` takes one argument of any type except `Task<T>` and returns an independent copy of the same type.
+- It borrows `value`, so the original stays usable after the call.
+- Generated Rust emits `(value).clone()`. For `Copy` types this is a cheap copy; for `String`, arrays, structs, and enums it copies the value.
+- `clone` on a `Task` is a type error (`clone` cannot clone a `Task` value); a wrong argument count is also an error.
+
 ## Pros
 
-- Builtins cover output, measurement, arrays, tasks, channels, conversions, and simple checks.
+- Builtins cover output, measurement, arrays, tasks, channels, conversions, explicit copies, and simple checks.
 - Ownership rules on builtins are documented and checked at compile time.
-- `print`, `len`, `str`, `to_int`, `to_float`, and `assert` borrow their arguments, so they never consume your values.
+- `print`, `len`, `str`, `to_int`, `to_float`, `assert`, and `clone` borrow their arguments, so they never consume your values.
 
 ## Cons
 
