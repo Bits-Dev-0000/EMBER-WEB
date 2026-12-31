@@ -1,0 +1,99 @@
+name: Publish downloads
+
+on:
+  workflow_dispatch:
+    inputs:
+      choice:
+        description: 'Program to publish: ember, forge, or both'
+        required: true
+        default: ember
+        type: choice
+        options:
+          - ember
+          - forge
+          - both
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Combine staged build with current other program and publish
+        shell: bash
+        env:
+          CHOICE: ${{ inputs.choice }}
+        run: |
+          set -euo pipefail
+          VERSION=$(grep -oE "RELEASE_VERSION = '[^']+'" lib/downloads.js | head -1 | sed -E "s/.*'([^']+)'/\1/")
+          if [ -z "$VERSION" ]; then
+            echo "::error::Cannot read RELEASE_VERSION from lib/downloads.js"
+            exit 1
+          fi
+          WIN="ember-${VERSION}-x86_64-pc-windows-gnu.zip"
+          LINUX="ember-${VERSION}-x86_64-unknown-linux-musl.tar.gz"
+          echo "Version: $VERSION, choice: $CHOICE"
+
+          use_ember=0
+          use_forge=0
+          case "$CHOICE" in
+            ember) use_ember=1 ;;
+            forge) use_forge=1 ;;
+            both) use_ember=1; use_forge=1 ;;
+            *) echo "::error::Unknown choice: $CHOICE"; exit 1 ;;
+          esac
+
+          if [ "$use_ember" = "1" ]; then
+            for f in staging/ember/emberc.exe staging/ember/emberc; do
+              if [ ! -f "$f" ]; then
+                echo "::error::Missing $f. Push to EMBER first to stage a build."
+                exit 1
+              fi
+            done
+          fi
+          if [ "$use_forge" = "1" ]; then
+            for f in staging/forge/forge.exe staging/forge/forge; do
+              if [ ! -f "$f" ]; then
+                echo "::error::Missing $f. Push to FORGE first to stage a build."
+                exit 1
+              fi
+            done
+          fi
+
+          WORK="$RUNNER_TEMP/downloads"
+          rm -rf "$WORK"
+          mkdir -p "$WORK/win" "$WORK/linux"
+          unzip -q "public/downloads/$WIN" -d "$WORK/win"
+          tar -xzf "public/downloads/$LINUX" -C "$WORK/linux"
+
+          if [ "$use_ember" = "1" ]; then
+            cp staging/ember/emberc.exe "$WORK/win/emberc.exe"
+            cp staging/ember/emberc "$WORK/linux/emberc"
+          fi
+          if [ "$use_forge" = "1" ]; then
+            cp staging/forge/forge.exe "$WORK/win/forge.exe"
+            cp staging/forge/forge "$WORK/linux/forge"
+          fi
+
+          chmod 755 "$WORK/linux/emberc" "$WORK/linux/forge" "$WORK/linux/install.sh"
+
+          rm -f "public/downloads/$WIN" "public/downloads/$LINUX"
+          (cd "$WORK/win" && zip -q -X "$GITHUB_WORKSPACE/public/downloads/$WIN" emberc.exe forge.exe install.ps1 README.txt)
+          (cd "$WORK/linux" && tar --owner=0 --group=0 --numeric-owner -czf "$GITHUB_WORKSPACE/public/downloads/$LINUX" emberc forge install.sh README.txt)
+          (cd public/downloads && sha256sum "$WIN" "$LINUX" > SHA256SUMS)
+
+          if [ "$use_ember" = "1" ]; then rm -rf staging/ember; fi
+          if [ "$use_forge" = "1" ]; then rm -rf staging/forge; fi
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A public/downloads staging
+          if git diff --cached --quiet; then
+            echo "Nothing changed."
+            exit 0
+          fi
+          git commit -m "Publish ${VERSION} downloads (${CHOICE})"
+          git push origin HEAD:main
