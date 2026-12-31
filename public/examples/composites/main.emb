@@ -1,0 +1,91 @@
+// Structs, enums, arrays, and nested place mutation.
+
+struct Point {
+    x: Int,
+    y: Int,
+}
+
+struct Segment {
+    start: Point,
+    end: Point,
+}
+
+enum Direction {
+    North,
+    South,
+    East,
+    West,
+}
+
+struct Box<T> {
+    value: T,
+}
+
+enum Opt<T> {
+    Some(T),
+    None,
+}
+
+fn direction_name(d: Direction) -> String {
+    var name = ""
+    match d {
+        Direction::North => { name = "north" }
+        Direction::South => { name = "south" }
+        Direction::East => { name = "east" }
+        Direction::West => { name = "west" }
+    }
+    return name
+}
+
+fn main() {
+    // Struct literals name every field; field order does not matter.
+    var seg = Segment {
+        start: Point { x: 1, y: 2 },
+        end: Point { x: 3, y: 4 },
+    }
+    print(seg.start.x + seg.end.y) // 5
+    seg.end.x = 6
+    seg.end.y = 8
+    print(seg.end.x + seg.end.y)   // 14
+
+    // Enum values and match.
+    print(direction_name(Direction::North)) // north
+    print(direction_name(Direction::West))  // west
+
+    // Generic struct and enum instantiated with concrete types.
+    let boxed: Box<String> = Box { value: "hello" }
+    print(boxed.value)             // hello
+    let count: Box<Int> = Box { value: 3 }
+    print(count.value + 1)         // 4
+    let maybe: Opt<Int> = Opt::Some(5)
+    match maybe {
+        Opt::Some(v) => { print(v) }
+        Opt::None => { }
+    }
+
+    // Arrays: index, assign, push, len.
+    var xs = [10, 20, 30]
+    xs[1] = 25
+    push(xs, 40)
+    print(len(xs))   // 4
+    print(xs[1])     // 25
+    print(xs[3])     // 40
+
+    // Array of structs; nested place assignment works.
+    var points = [Point { x: 1, y: 2 }, Point { x: 3, y: 4 }]
+    points[1].x = 99
+    print(points[1].x)               // 99
+    print(points[0].y + points[1].x) // 101
+
+    // Empty arrays need a type annotation to fix the element type.
+    var empty: [String] = []
+    push(empty, "first")
+    push(empty, "second")
+    print(len(empty))  // 2
+    print(empty[0])    // first
+
+    // print_debug shows aggregate structure; print only works on primitives.
+    print_debug(Point { x: 7, y: 8 })
+    print_debug([1, 2, 3])
+    print_debug(Opt::Some(1))
+}

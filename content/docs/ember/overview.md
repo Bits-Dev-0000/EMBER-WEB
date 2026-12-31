@@ -1,0 +1,316 @@
+---
+title: "Ember overview"
+description: "Highlights, language at a glance, build steps, CLI usage, examples, and current limits."
+---
+
+Ember is a small, statically typed programming language with **mutable value
+semantics (MVS)**. It looks like a compact Rust-flavoured script, checks types
+and value usage before running, and compiles to a native executable through a
+Rust backend.
+
+```ember
+fn greet(name: String) -> String {
+    return "Hello, " + name
+}
+
+fn main() {
+    let user = "Developer"
+    print(greet(user))
+}
+```
+
+```console
+$ emberc run examples/hello/main.emb
+Hello, Developer
+```
+
+## Highlights
+
+- **Primitive and composite types**: `Int` (64-bit signed), `Float` (64-bit
+  IEEE), `Bool`, `String`, `Unit`, arrays `[T]`, structs, and enums.
+- **Static type inference** for locals; parameter and return types are written
+  down, and recursion / forward references work because all signatures are
+  collected before bodies are checked.
+- **Mutable value semantics**: values behave like independent copies, but
+  `String`, arrays, structs, enums, and tasks are not `Copy`. Consuming one
+  moves it; using it again is a compile-time error. `print`/`len`/comparison
+  operands borrow; a field or index read borrows its base, but consuming the
+  non-`Copy` result in move mode moves the root value.
+- **Generics, traits, and operator overloading**: generic functions/structs/
+  enums are monomorphized per concrete use; user traits and `impl` blocks
+  define methods; built-in operator traits (`Add`, `Sub`, `Mul`, `Div`, `Rem`,
+  `Eq`, `Ord`) overload operators on user types.
+- **Closures and function values**: `|x: Int| -> Int { ... }` values with the
+  type `fn(Int) -> Int`; functions can be passed, stored, and spawned.
+- **Pattern matching**: `match` accepts any scrutinee with variant, binding,
+  and `_` patterns (matching is non-exhaustive; unmatched fallthrough is a
+  no-op).
+- **Multi-file modules**: `import "path/to/module.emb"` or
+  `import a::b` with optional `as alias`.
+- **Concurrency**: tasks from `spawn(f, args...)` + `await(task)` and typed
+  channels from `channel()`, `send(ch, value)`, `recv(ch)`.
+- **Colored diagnostics**: `error[phase]` messages with source locations, ANSI
+  color on interactive terminals and opt-in/opt-out environment variables.
+- **Native output**: the compiler emits standalone Rust and invokes `rustc`
+  to produce an executable. The runtime is embedded in the generated file, so
+  no Ember runtime library is needed at run time.
+- **No external crates**: the workspace builds offline with only the Rust
+  standard library.
+- **No semicolons required**: statements end at a newline or `;`.
+
+## Language at a glance
+
+```ember
+fn fib(n: Int) -> Int {
+    if n < 2 {
+        return n
+    }
+    return fib(n - 1) + fib(n - 2)
+}
+
+fn exclaim(text: String, times: Int) -> String {
+    var result = text
+    var i = 0
+    while i < times {
+        result = result + "!"
+        i = i + 1
+    }
+    return result
+}
+
+fn main() {
+    let greeting = "Hello, Ember"
+    print(greeting)
+    print(exclaim(greeting, 1))
+    print(fib(10))
+}
+```
+
+| Feature | Syntax |
+| --- | --- |
+| Functions | `fn name(a: Int) -> Int { ... }` (`->` omitted or `Unit` means no value) |
+| Bindings | `let x = 1` (immutable), `var x = 1` (mutable), optional `: Type` |
+| Assignment | `x = x + 1` (`var` variables), `s.f = v`, `arr[i] = v` |
+| Composite types | `struct Point { x: Int, y: Int }`, `enum Opt<T> { Some(T), None }`, `[Int]` / `Array<Int>` |
+| Methods / traits | `trait Show { fn show(self) -> String }`, `impl Show for Point { ... }`, inherent `impl Point { ... }` |
+| Generics | `fn wrap<T>(x: T) -> Box<T> { ... }` |
+| Closures / functions | `let f = \|x: Int\| -> Int { return x * 2 }; f(21)`; type `fn(Int) -> Int` |
+| Match | `match opt { Opt::Some(v) => { print(v) } Opt::None => { } }` |
+| Imports | `import "lib/math.emb" as m`, `import geo::vec` |
+| Concurrency | `let t = spawn(f, 1, 2)`, `await(t)`; `let c = channel()`, `send(c, v)`, `recv(c)` |
+| Control flow | `if cond { ... } else if ... { ... } else { ... }`, `while cond { ... }` |
+| Returns | `return expr`, bare `return`, `return` with nothing for `Unit` |
+| Built-ins | `print`, `print_debug`, `len`, `push`, `spawn`, `await`, `channel`, `send`, `recv` |
+| Operators | `+ - * / %`, `== != < <= > >=`, `&& \|\| !`, unary `-`; overloadable via operator traits |
+| Comments | `// line` and `/* block */` |
+
+Full details live in [`docs/`](docs/):
+
+- [`docs/LANGUAGE.md`](docs/LANGUAGE.md) — concepts, values, errors, limitations
+- [`docs/SYNTAX.md`](docs/SYNTAX.md) — lexical rules, grammar, precedence
+- [`docs/TYPE_SYSTEM.md`](docs/TYPE_SYSTEM.md) — types, inference, generics, traits, operators
+- [`docs/MEMORY_MODEL.md`](docs/MEMORY_MODEL.md) — moves, borrows, loops
+- [`docs/CONCURRENCY.md`](docs/CONCURRENCY.md) — tasks, channels, runtime behavior
+- [`docs/COMPILER.md`](docs/COMPILER.md) — pipeline, modules, crates, CLI, testing
+
+## Compiler pipeline
+
+```
+source (.emb)
+  → module loader    (imports flattened; aliases prefix declarations)
+  → ember-lexer      tokens
+  → ember-parser     surface AST (ember-ast)
+  → ember-typeck     typed IR (ember-ast::typed), monomorphization
+  → ember-ownership  flow-sensitive move checking
+  → ember-codegen    Rust source (embeds ember-runtime)
+  → rustc            native executable
+```
+
+The `emberc` driver in `crates/ember-compiler` runs the whole pipeline.
+Semantic phases stop before code generation: a program with an import, type,
+or ownership error never reaches `rustc`.
+
+## Building
+
+Prerequisites: a Rust toolchain (`cargo` and `rustc`, edition 2021) available
+on `PATH`. The compiler invokes `rustc` at run time to build Ember programs.
+
+```console
+$ cargo build --workspace
+$ cargo test --workspace
+```
+
+To build an optimized compiler binary:
+
+```console
+$ cargo build --release -p ember-compiler
+$ ./target/release/emberc --help
+```
+
+If `rustc` is not on `PATH`, set `EMBER_RUSTC` to the full path of the
+`rustc` executable. Otherwise `emberc` checks `PATH`, then `~/.cargo/bin`.
+
+## Using `emberc`
+
+```console
+$ emberc build <file.emb> [-o <output>]   # compile to a native executable
+$ emberc run <file.emb>                   # compile, run, and clean up
+$ emberc check <file.emb>                 # parse, type-check, ownership-check
+$ emberc emit-rust <file.emb>             # print the generated Rust source
+$ emberc --version                        # print emberc <version>
+```
+
+- `build` writes `<file>.exe` on Windows and `<file>` (extension removed) on
+  Unix unless `-o`/`--output` is given. Imports are resolved relative to the
+  input file.
+- `run` compiles into the system temporary directory, runs the program, and
+  deletes the temporary executable afterwards. The program's exit code is
+  returned.
+- `check` prints nothing and exits `0` on success.
+- Exit codes: `0` success, `1` program/compiler error, `2` command-line usage
+  error.
+
+Error messages include the phase and source location:
+
+```text
+error[ownership]: use of moved value `user`
+  --> line 7, column 13
+```
+
+Diagnostics are colored when stderr is an interactive terminal. Set
+`EMBER_COLOR=always` (or `1`) to force color and `EMBER_COLOR=never` (or `0`)
+or `NO_COLOR` (non-empty) to suppress it.
+
+## Examples
+
+| Example | What it shows | Expected output |
+| --- | --- | --- |
+| `examples/hello/main.emb` | functions, `String` concatenation, `print` | `Hello, Developer` |
+| `examples/basics/main.emb` | recursion, `if`, `while`, `var`, string building, moves | six lines, ending in `fib works` |
+| `examples/types/main.emb` | primitives, literals, precedence, logic, escapes, shadowing | primitive values and debug forms |
+| `examples/control_flow/main.emb` | `if`/`else if`, `while`, recursion, loop flags | grade, Fibonacci, GCD, pair search |
+| `examples/match/main.emb` | enum patterns, bindings, wildcards, nested variants | shape descriptions and extracted values |
+| `examples/composites/main.emb` | structs, enums, arrays, nested assignment, generic composites | field values and debug forms |
+| `examples/generics/main.emb` | generic functions, structs, enums, inferred type arguments | generic values and unwraps |
+| `examples/traits/main.emb` | traits, inherent methods, `Self`, bounds, receivers | `point`, `5`, `50`, `a rect` |
+| `examples/operators/main.emb` | `Add`/`Sub`/`Mul`/`Eq`/`Ord` operator overloading | vector arithmetic and comparisons |
+| `examples/closures/main.emb` | block-bodied closures, captures, higher-order functions | `15`, `42`, `7`, `10` |
+| `examples/concurrency/main.emb` | `spawn`/`await`, channels, `send`/`recv` | task results and channel messages |
+| `examples/modules/main.emb` | multi-file imports, aliases, cross-module types and traits | `5`, `10`, `point`, `7`, `20` |
+| `examples/memory/main.emb` | Copy vs non-Copy, moves, borrows, reassignment | `10`, `got temp`, `12`, `4` |
+| `examples/fizzbuzz/main.emb` | `while`, `%`, else-if chain | FizzBuzz for `1..15` |
+
+```console
+$ emberc run examples/hello/main.emb
+$ emberc run examples/basics/main.emb
+$ emberc run examples/modules/main.emb
+```
+
+See [`examples/README.md`](examples/README.md) for the full index, output
+highlights, and a syntax quick reference.
+
+## Repository layout
+
+```
+Cargo.toml, Cargo.lock     workspace manifest and lockfile
+crates/
+  ember-ast/               spans, diagnostics, surface AST, typed IR
+  ember-lexer/             tokenizer
+  ember-parser/            recursive-descent parser
+  ember-typeck/            signatures, inference, generics, traits, methods
+  ember-ownership/         move/borrow analysis (MVS)
+  ember-codegen/           typed IR → Rust source
+  ember-runtime/           print/collection/concurrency runtime (embedded)
+  ember-compiler/          module loader, driver library, emberc CLI, e2e tests
+examples/                  runnable example programs and syntax index
+  README.md                example index, output highlights, quick reference
+  hello/main.emb           smallest program
+  basics/main.emb          control flow and recursion tour
+  types/ control_flow/ match/ composites/ generics/ traits/ operators/
+  closures/ concurrency/ memory/ fizzbuzz/
+  modules/                 multi-file imports (lib/math.emb, geo/vec.emb)
+docs/                      language and compiler documentation
+```
+
+Each compiler crate has unit tests next to its implementation. End-to-end
+tests live in `crates/ember-compiler/tests/e2e.rs`; they compile and run the
+examples, check diagnostics via the CLI, and verify exit codes. (There is no
+separate top-level `tests/` directory.)
+
+## Forge toolchain
+
+The sibling [Forge](https://github.com/Bits-Dev-0000/FORGE) repository (`forge`) is the project/package CLI
+for Ember. Its `forge check`, `forge build`, and `forge run` commands find and
+invoke `emberc` (via `EMBERC`, `PATH`, next to `forge`, or a sibling
+`EMBER/target/{release,debug}` directory). Build `emberc` first:
+
+```console
+$ cargo build --release -p ember-compiler
+$ emberc build examples/hello/main.emb -o hello
+```
+
+Using `forge` from an Ember project then compiles with `emberc` and writes the
+executable to `target/<optimization>/<name>` (`.exe` on Windows). Set `EMBERC`
+to the full path of `emberc.exe` if it is not on `PATH`.
+
+## VS Code extension
+
+A local VS Code extension for `.emb` files lives in [`editors/vscode/`](editors/vscode).
+It contributes:
+
+- Language id `ember` for `.emb` files with line/block comments, brackets,
+  auto-closing pairs, and indentation rules.
+- A TextMate grammar (`syntaxes/ember.tmLanguage.json`) highlighting keywords,
+  built-in types/builtins, strings/escapes, numbers, comments, operators, and
+  types.
+- Light/dark `.emb` file icons (`icons/ember-light.svg`, `icons/ember-dark.svg`).
+
+For the `vscode-icons` theme, the `.emb` association uses a custom icon at
+`%APPDATA%\Code\User\vsicons-custom-icons\file_type_ember.svg` configured via
+`vsicons.associations.files` in `settings.json`. Run **Icons: Apply Icons
+Customization** from the command palette, then reload the window.
+
+Install the extension without packaging:
+
+```powershell
+$dest = Join-Path $env:USERPROFILE '.vscode\extensions\ember-lang-0.1.0'
+Copy-Item editors\vscode $dest -Recurse -Force
+```
+
+Then run **Developer: Reload Window** in VS Code and open any `.emb` file.
+If another file icon theme is active, `.emb` files use the language icon only
+when that theme has no icon overriding `.emb`; the syntax colors apply either
+way.
+
+## Status and limitations
+
+Ember is a v0 language and implementation. Notable intentional limits:
+
+- **Trait bounds** are parsed and recorded (`<T: Show>`) but not enforced by
+  type checking or monomorphization; **generic impls and generic methods** are
+  not supported.
+- **`match` is not exhaustiveness-checked**; missing arms silently do nothing
+  at run time. Pattern matching is statement-only and arm bodies are blocks,
+  not expressions.
+- **No explicit generic arguments** in expressions (`id::<Int>(x)` does not
+  exist); generic calls are inferred from argument types.
+- **No explicit borrow/lifetime syntax**: none. Ownership is inferred by the
+  flow-sensitive pass; there are no `&`, `ref`, or lifetime annotations.
+  Shadowing (`let x = 1` then `let x = "text"`) is allowed.
+- **No tuples, maps, or user `Copy`/`Clone`**. Structs/enums containing
+  function-typed fields fail Rust's derives (`Fn` fields are known broken).
+- **Closures are block-bodied only** (no expression-bodied closures). A
+  parenthesized expression supports `.field`, `.method(...)`, and `[index]`,
+  but `(f)(args)` is not a call form; a closure literal has no direct postfix
+  chain and must be bound before calling or accessing fields.
+- **`Int` minimum literal**: `9223372036854775808` is rejected by the lexer,
+  so `-9223372036854775808` cannot be written as a literal; use
+  `-9223372036854775807 - 1`.
+- **Floats** do not support `%`, and `Float`/`String` values cannot be used
+  where an `Int` is required; there is no implicit numeric conversion.
+- **No `break`, `continue`, `for`, or `loop`**; while loops only.
+- **External crates or LLVM backend**: generated code is compiled by `rustc`.
+
+## License
+
+Licensed under the Apache License, Version 2.0. See [`LICENSE`](LICENSE).

@@ -1,0 +1,64 @@
+// Concurrency: spawn/await for tasks and channel/send/recv for messages.
+// Task is non-Copy (await consumes it); Channel is a Copy shared handle.
+// Spawned closures snapshot captures, so tasks communicate through channels.
+
+fn square(n: Int) -> Int {
+    return n * n
+}
+
+fn producer(ch: Channel<Int>, count: Int) -> Int {
+    var i = 1
+    while i <= count {
+        send(ch, i)
+        i = i + 1
+    }
+    return count
+}
+
+fn main() {
+    // Task backed by a named function.
+    let t = spawn(square, 9)
+    print(await(t))       // 81
+
+    // Task backed by a closure that captures a local.
+    let base = 100
+    let worker = spawn(|x: Int| -> Int {
+        return base + x
+    }, 5)
+    print(await(worker))  // 105
+
+    // Channel: one producer task, FIFO receive on the main thread.
+    let ch: Channel<Int> = channel()
+    let p = spawn(producer, ch, 3)
+    print(await(p))       // 3 (the producer has finished)
+    print(recv(ch))       // 1
+    print(recv(ch))       // 2
+    print(recv(ch))       // 3
+
+    // Two different tasks sending to the same channel. Awaiting after each
+    // spawn keeps the message order deterministic.
+    let order = channel()
+    let t1 = spawn(|| -> Int {
+        send(order, 10)
+        return 1
+    })
+    let _ = await(t1)
+    let t2 = spawn(|| -> Int {
+        send(order, 20)
+        return 2
+    })
+    let _ = await(t2)
+    print(recv(order))    // 10
+    print(recv(order))    // 20
+
+    // Strings can travel over channels too.
+    let texts = channel()
+    let t3 = spawn(|| -> Int {
+        send(texts, "hello")
+        send(texts, "world")
+        return 0
+    })
+    let _ = await(t3)
+    print(recv(texts))    // hello
+    print(recv(texts))    // world
+}

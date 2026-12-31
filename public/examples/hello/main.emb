@@ -1,0 +1,9 @@
+// The smallest useful Ember program: a function, a bound String, and print.
+fn greet(name: String) -> String {
+    return "Hello, " + name
+}
+
+fn main() {
+    let user = "Developer"
+    print(greet(user))
+}

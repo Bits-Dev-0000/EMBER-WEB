@@ -1,0 +1,51 @@
+// Module `math`: functions, a struct with methods and a trait impl, and an enum.
+
+trait Describe {
+    fn describe(self) -> String
+}
+
+struct Point {
+    x: Int,
+    y: Int,
+}
+
+impl Point {
+    fn sum(self) -> Int {
+        return self.x + self.y
+    }
+}
+
+impl Describe for Point {
+    fn describe(self) -> String {
+        return "point"
+    }
+}
+
+enum Sign {
+    Positive,
+    Zero,
+    Negative,
+}
+
+fn add(a: Int, b: Int) -> Int {
+    return a + b
+}
+
+fn sign_of(n: Int) -> Sign {
+    if n > 0 {
+        return Sign::Positive
+    } else if n < 0 {
+        return Sign::Negative
+    }
+    return Sign::Zero
+}
+
+fn describe_sign(s: Sign) -> String {
+    var text = "unknown"
+    match s {
+        Sign::Positive => { text = "positive" }
+        Sign::Zero => { text = "zero" }
+        Sign::Negative => { text = "negative" }
+    }
+    return text
+}

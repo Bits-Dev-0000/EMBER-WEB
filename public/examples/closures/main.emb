@@ -1,0 +1,62 @@
+// Closures and function values.
+// Closures are block-bodied: |params| -> Ret { ... }.
+// Expressions, direct closure calls, and expression-bodied closures do not exist.
+
+fn apply(f: fn(Int) -> Int, x: Int) -> Int {
+    return f(x)
+}
+
+fn apply_twice(f: fn(Int) -> Int, x: Int) -> Int {
+    return f(f(x))
+}
+
+fn double(n: Int) -> Int {
+    return n * 2
+}
+
+fn run_unit(action: fn() -> Unit) {
+    action()
+}
+
+fn main() {
+    // A closure that captures a Copy local.
+    let base = 10
+    let add_base = |n: Int| -> Int {
+        return n + base
+    }
+
+    // Higher-order functions accept closures and named functions.
+    print(add_base(5))            // 15
+    print(apply(add_base, 5))     // 15
+    print(apply(double, 21))      // 42
+    print(apply_twice(double, 3)) // 12
+
+    // Closures can return closures (function-typed return annotation).
+    let make_adder = |a: Int| -> fn(Int) -> Int {
+        return |b: Int| -> Int {
+            return a + b
+        }
+    }
+    let add3 = make_adder(3)
+    print(add3(4))                // 7
+
+    // A captured non-Copy value is cloned when the closure is created.
+    let label = "value"
+    let shout = |n: Int| -> String {
+        return label + "!"
+    }
+    print(shout(1))               // value!
+    print(len(label))             // 5
+
+    // A closure with no parameters; the omitted return type defaults to Unit.
+    let bump = || {
+        print("bump")
+    }
+    bump()
+    run_unit(bump)
+
+    // A closure expression passed directly as an argument.
+    print(apply(|x: Int| -> Int {
+        return x + 1
+    }, 9))                        // 10
+}

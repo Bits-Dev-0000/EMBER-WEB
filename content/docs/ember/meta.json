@@ -1,0 +1,13 @@
+{
+  "title": "Ember language",
+  "pages": [
+    "overview",
+    "language",
+    "syntax",
+    "type-system",
+    "memory-model",
+    "concurrency",
+    "compiler",
+    "examples"
+  ]
+}

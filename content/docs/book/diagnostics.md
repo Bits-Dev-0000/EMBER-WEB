@@ -1,0 +1,72 @@
+---
+title: "Appendix D: Diagnostics Reference"
+description: "Diagnostic format, phases, spans, and exit codes."
+---
+
+All compiler diagnostics share one format, one phase name, and one source span.
+
+## Format
+
+```console
+error[type]: mismatched types: expected `Int`, found `String`
+  --> src/main.emb line 7, column 15
+```
+
+- The bracket names the phase that produced the diagnostic.
+- The location line names the line and column, both 1-based.
+- There are no source snippets and no carets. Import errors do not name a file.
+
+## Phases
+
+| Phase | Produced by | Stops at first error? |
+| --- | --- | --- |
+| `lex` | Lexer | Yes |
+| `parse` | Parser | Yes |
+| `import` | Module loader | Yes |
+| `type` | Type checker | No, collects multiple |
+| `ownership` | Ownership checker | No, collects multiple |
+
+When type and ownership checks both find problems, errors can be reported together in one run. Parse errors prevent type checking, so fix syntax first.
+
+## Backend failures
+
+If `rustc` rejects the generated Rust or fails to run, the compiler reports:
+
+```console
+error: Rust backend failed:
+<rustc stderr>
+```
+
+This is a compiler or environment problem, not a source diagnostic. Common causes are a missing `rustc` on `PATH` and `~/.cargo/bin`, or a toolchain older than 1.85.
+
+## Exit codes
+
+| Code | Meaning |
+| --- | --- |
+| `0` | Success |
+| `1` | Program or user error (compile errors, failed check, child program error for `run`) |
+| `2` | Usage error (unknown command, missing file argument, bad flags) |
+
+## Colour
+
+Colour is controlled by the terminal and environment: `EMBER_COLOR` forces colour on or off, `NO_COLOR` disables it, and interactive terminals get colour by default.
+
+## Pros
+
+- The phase name tells you where the problem is in the pipeline.
+- Multiple type and ownership errors reduce edit-compile cycles.
+- Exit codes are simple enough for scripts to branch on.
+
+## Cons
+
+- No snippet or caret means you must open the file and count columns.
+- One span per error makes two-place errors (mismatched types, moves) point at one side only.
+- Import errors lack a filename in the output.
+
+## Consistency implications
+
+Because early phases stop on the first error, a file can only show one lex, parse, or import error per run. Because type errors stop code generation, you never see backend noise for a program with type errors. Because `emberc run` returns the child's exit code, a program that exits non-zero looks like a compiler failure unless you check the output.
+
+## Effects
+
+Fix lex, parse, and import errors first. Then expect batches of type errors, then ownership errors. For scripted checks, test for exit code 0 exactly. If you see `Rust backend failed`, verify `rustc --version` and consider setting `EMBER_RUSTC`.

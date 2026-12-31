@@ -1,0 +1,67 @@
+// Memory model: Copy vs non-Copy, moves, borrows, and reassignment.
+// Copy: Int, Float, Bool, Unit, function values, Channel<T>.
+// Non-Copy: String, arrays, structs, enums, Task<T>.
+// There is no & / ref syntax; the compiler infers borrows.
+
+struct Pair {
+    left: Int,
+    right: Int,
+}
+
+fn take_string(text: String) -> String {
+    return "got " + text
+}
+
+fn consume_pair(pair: Pair) -> Int {
+    return pair.left + pair.right
+}
+
+fn main() {
+    // Copy values can be reused freely.
+    let n = 5
+    let m = n
+    print(n + m)          // 10
+
+    // print, len, and comparisons borrow their arguments.
+    let name = "Ember"
+    print(name)
+    print(len(name))
+    print(name == "Ember")
+    print(name)
+
+    // Passing a non-Copy value to a function moves it.
+    let owned = "temp"
+    let received = take_string(owned)
+    print(received)       // got temp
+    // print(owned)       // ownership error: use of moved value `owned`
+
+    // Reassignment brings a moved `var` binding back to life.
+    var fresh = "first"
+    print(len(fresh))     // 5
+    let moved_out = take_string(fresh)
+    print(moved_out)      // got first
+    fresh = "second"
+    print(fresh)          // second
+
+    // Field reads and method receivers borrow; consuming a non-Copy field
+    // moves the whole root binding.
+    var pair = Pair { left: 1, right: 2 }
+    print(pair.left + pair.right) // 3
+    pair.left = 10
+    print(consume_pair(pair))     // 12
+    // print(pair.left)  // ownership error: use of moved value `pair`
+
+    // Arrays are non-Copy: push and index reads borrow, binding moves.
+    var xs = [1, 2, 3]
+    push(xs, 4)
+    print(len(xs))        // 4
+    print(xs[0])          // 1
+    let ys = xs           // moves xs into ys
+    print(len(ys))        // 4
+    // print(xs[0])       // ownership error: use of moved value `xs`
+
+    // `let` bindings cannot be reassigned; use `var` for mutation.
+    var total = 0
+    total = total + 1
+    print(total)          // 1
+}

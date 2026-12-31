@@ -1,0 +1,98 @@
+// Pattern matching on enums: bindings, wildcards, nested variants.
+// `match` is a statement; each arm is `Pattern => { ... }`.
+// There are no literal patterns and exhaustiveness is not checked, so include
+// a fallback arm when unsure and prefer a trailing `return`.
+
+enum Shape {
+    Circle(Int),
+    Rect(Int, Int),
+    Label(String, Int),
+}
+
+enum Maybe {
+    Just(Int),
+    Nothing,
+}
+
+enum Nested {
+    Wrap(Maybe),
+    Bare(Int),
+}
+
+fn describe_shape(shape: Shape) {
+    match shape {
+        Shape::Circle(radius) => {
+            print("circle")
+            print(radius * radius * 3)
+        }
+        Shape::Rect(width, height) => {
+            print("rect")
+            print(width * height)
+        }
+        Shape::Label(text, size) => {
+            print("label")
+            print(text)
+            print(size)
+        }
+    }
+}
+
+fn unwrap_or_zero(m: Maybe) -> Int {
+    var out = 0
+    match m {
+        Maybe::Just(v) => { out = v }
+        Maybe::Nothing => { }
+    }
+    return out
+}
+
+// Nested variant patterns and a wildcard nested inside a variant.
+fn nested_value(n: Nested) -> Int {
+    var out = -1
+    match n {
+        Nested::Wrap(Maybe::Just(v)) => { out = v }
+        Nested::Wrap(Maybe::Nothing) => { out = 0 }
+        Nested::Wrap(_) => { out = -2 }
+        Nested::Bare(x) => { out = x }
+    }
+    return out
+}
+
+// Matching a non-enum value: a plain lowercase name binds, `_` ignores.
+fn sign_word(n: Int) -> String {
+    var out = ""
+    match n {
+        value => {
+            if value < 0 {
+                out = "negative"
+            } else if value > 0 {
+                out = "positive"
+            } else {
+                out = "zero"
+            }
+        }
+    }
+    return out
+}
+
+fn ignore(_unused: Int) -> Int {
+    return 0
+}
+
+fn main() {
+    describe_shape(Shape::Circle(3))
+    describe_shape(Shape::Rect(4, 5))
+    describe_shape(Shape::Label("tag", 2))
+
+    print(unwrap_or_zero(Maybe::Just(9)))     // 9
+    print(unwrap_or_zero(Maybe::Nothing))     // 0
+
+    print(nested_value(Nested::Wrap(Maybe::Just(7)))) // 7
+    print(nested_value(Nested::Wrap(Maybe::Nothing))) // 0
+    print(nested_value(Nested::Bare(4)))              // 4
+
+    print(sign_word(-5))   // negative
+    print(sign_word(0))    // zero
+    print(sign_word(8))    // positive
+    print(ignore(123))     // 0
+}

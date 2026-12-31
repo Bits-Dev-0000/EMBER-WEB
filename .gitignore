@@ -1,0 +1,12 @@
+node_modules
+.next
+.source
+out
+dist
+.env
+.env.local
+*.log
+next-env.d.ts
+certbot/
+build/
+tsconfig.tsbuildinfo

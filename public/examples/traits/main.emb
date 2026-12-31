@@ -1,0 +1,77 @@
+// Traits, inherent methods, Self, generic bounds, and method receivers.
+// Trait bounds are recorded in signatures but not enforced, and impl
+// completeness is not checked.
+
+trait Show {
+    fn show(self) -> String
+}
+
+trait Area {
+    fn area(self) -> Int
+}
+
+struct Point {
+    x: Int,
+    y: Int,
+}
+
+struct Rect {
+    width: Int,
+    height: Int,
+}
+
+impl Show for Point {
+    fn show(self) -> String {
+        return "point"
+    }
+}
+
+impl Show for Rect {
+    fn show(self) -> String {
+        return "rect"
+    }
+}
+
+impl Area for Rect {
+    fn area(self) -> Int {
+        return self.width * self.height
+    }
+}
+
+// Inherent methods live in an impl block without a trait name.
+impl Point {
+    fn sum(self) -> Int {
+        return self.x + self.y
+    }
+
+    // `Self` in a method type resolves to the impl target (Point).
+    fn scaled(self, factor: Int) -> Self {
+        return Point { x: self.x * factor, y: self.y * factor }
+    }
+}
+
+// Generic function with a trait bound. Calls work because T is monomorphized
+// to a concrete type before the body is checked.
+fn describe<T: Show>(value: T) -> String {
+    return "a " + value.show()
+}
+
+fn main() {
+    let p = Point { x: 2, y: 3 }
+    // Method receivers are borrowed, so repeated calls do not move `p`.
+    print(p.show()) // point
+    print(p.sum())  // 5
+    print(p.show()) // point again
+
+    let scaled = p.scaled(10)
+    print(scaled.sum()) // 50
+    print(scaled.x)     // 20
+
+    let r = Rect { width: 4, height: 5 }
+    print(r.show())     // rect
+    print(r.area())     // 20
+
+    // Function arguments move: `describe(p)` consumes `p`.
+    print(describe(p))                             // a point
+    print(describe(Rect { width: 1, height: 2 }))  // a rect
+}

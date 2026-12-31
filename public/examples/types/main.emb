@@ -1,0 +1,59 @@
+// Primitive types, literals, operators, escapes, and print vs print_debug.
+
+fn never_called() -> Bool {
+    return true
+}
+
+fn main() {
+    // Type annotations are optional when the literal fixes the type.
+    let count: Int = 42
+    let leading: Int = 007          // leading zeros are decimal: 7
+    let negative: Int = -count
+    let ratio: Float = 3.5
+    let half: Float = 0.5
+    let decimal: Float = 1.0
+    let yes: Bool = true
+    let no: Bool = false
+    let word: String = "Ember"
+
+    print(count)            // 42
+    print(leading)          // 7
+    print(negative)         // -42
+    print(ratio + half)     // 4
+    print(decimal * 2.0)    // 2
+    print(yes && !no)       // true
+    print(word + " lang")   // Ember lang
+    print(len(word))        // 5
+
+    // Precedence and integer arithmetic.
+    print(2 + 3 * 4)        // 14
+    print((2 + 3) * 4)      // 20
+    print(7 / 2)            // 3 (integer division truncates)
+    print(7 % 3)            // 1
+    print(10 - 3 - 2)       // 5 (left-associative)
+
+    // Comparison and short-circuit logical operators.
+    print(3 < 5)            // true
+    print(3 == 5)           // false
+    print(false && never_called()) // false: the right side is not evaluated
+    print(true || never_called())  // true: the right side is not evaluated
+
+    // String escapes: \n \t \r \\ \" \0. Check the control escapes by length
+    // rather than sending them to the terminal.
+    print(len("\n\t\r\\\"\0")) // 6
+    print("line one\nline two")
+    print("tab:\tquote:\" slash:\\")
+
+    // Int, Float, Bool, and Unit are Copy: binding reuses the value.
+    let copied = count
+    print(copied + count)   // 84
+
+    // Shadowing may change the type of a binding.
+    let value = 1
+    let value = "one"
+    print(value)            // one
+
+    // print formats primitives; print_debug shows debug forms.
+    print_debug(ratio)
+    print_debug([1, 2, 3])
+}

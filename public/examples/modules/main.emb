@@ -1,0 +1,26 @@
+// Multi-file program: a quoted import with an alias plus a module-path import.
+import "lib/math.emb" as m
+import geo::vec
+
+fn main() {
+    // Functions from another module.
+    print(m::add(2, 3))          // 5
+
+    // Imported types, struct literals, and methods.
+    let p = m::Point { x: 4, y: 6 }
+    print(p.sum())               // 10
+    print(p.describe())          // point
+
+    // Imported enum variants, construction, and match patterns.
+    let s = m::sign_of(-7)
+    match s {
+        m::Sign::Positive => { print("positive") }
+        m::Sign::Zero => { print("zero") }
+        m::Sign::Negative => { print("negative") }
+    }
+    print(m::describe_sign(m::Sign::Zero)) // zero
+
+    // Imported module that itself imports another module.
+    print(vec::manhattan_distance(3, 4))   // 7
+    print(vec::scale_add(2, 3, 4))         // 20
+}

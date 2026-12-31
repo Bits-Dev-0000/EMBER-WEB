@@ -1,0 +1,234 @@
+@import "tailwindcss";
+@import "fumadocs-ui/style.css";
+
+@theme {
+  --color-ember-200: #ffe4bd;
+  --color-ember-300: #ffd08a;
+  --color-ember-400: #ffb02e;
+  --color-ember-500: #ff6b1a;
+  --color-ember-600: #e8501a;
+  --color-ember-700: #c2410c;
+}
+
+@layer base {
+  html {
+    color-scheme: dark;
+    scroll-behavior: smooth;
+  }
+
+  body {
+    @apply bg-zinc-950 text-zinc-100 antialiased;
+    font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  }
+
+  ::selection {
+    @apply bg-ember-500/40 text-white;
+  }
+
+  code,
+  pre,
+  kbd {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
+  }
+}
+
+@utility bg-ember-gradient {
+  background-image: linear-gradient(135deg, #ffb02e 0%, #ff6b1a 50%, #e0281f 100%);
+}
+
+@utility text-ember-gradient {
+  background-image: linear-gradient(135deg, #ffb02e 0%, #ff6b1a 55%, #f43f5e 100%);
+  background-clip: text;
+  color: transparent;
+}
+
+@utility ember-glow {
+  box-shadow: 0 0 80px -20px rgba(255, 107, 26, 0.45);
+}
+
+@layer components {
+  .docs-prose {
+    @apply text-[15px] leading-7 text-zinc-300;
+  }
+
+  .docs-prose h2 {
+    @apply mb-4 mt-10 scroll-mt-24 border-t border-zinc-800/70 pt-8 text-2xl font-bold tracking-tight text-white;
+  }
+
+  .docs-prose h3 {
+    @apply mb-3 mt-8 scroll-mt-24 text-lg font-semibold tracking-tight text-white;
+  }
+
+  .docs-prose h4 {
+    @apply mb-2 mt-6 scroll-mt-24 text-base font-semibold text-zinc-100;
+  }
+
+  .docs-prose p {
+    @apply my-4;
+  }
+
+  .docs-prose a {
+    @apply font-medium text-ember-400 underline decoration-ember-500/40 underline-offset-4 transition-colors hover:text-ember-300 hover:decoration-ember-400;
+  }
+
+  .docs-prose strong {
+    @apply font-semibold text-zinc-100;
+  }
+
+  .docs-prose em {
+    @apply text-zinc-200;
+  }
+
+  .docs-prose ul {
+    @apply my-4 list-disc space-y-2 pl-6;
+  }
+
+  .docs-prose ol {
+    @apply my-4 list-decimal space-y-2 pl-6;
+  }
+
+  .docs-prose li > p {
+    @apply my-1;
+  }
+
+  .docs-prose li::marker {
+    @apply text-ember-500;
+  }
+
+  .docs-prose blockquote {
+    @apply my-6 rounded-r-lg border-l-2 border-ember-500 bg-ember-500/5 px-4 py-1 text-zinc-300;
+  }
+
+  .docs-prose hr {
+    @apply my-8 border-zinc-800;
+  }
+
+  .docs-prose .table-wrap {
+    @apply my-6 overflow-x-auto rounded-xl border border-zinc-800 bg-zinc-900/30;
+  }
+
+  .docs-prose table {
+    @apply w-full border-collapse text-left text-sm;
+  }
+
+  .docs-prose thead {
+    @apply border-b border-zinc-700 bg-zinc-900/60 text-zinc-200;
+  }
+
+  .docs-prose th {
+    @apply whitespace-nowrap px-4 py-2.5 font-semibold;
+  }
+
+  .docs-prose td {
+    @apply border-t border-zinc-800/70 px-4 py-2.5 align-top;
+  }
+
+  .docs-prose tbody tr:hover {
+    @apply bg-zinc-900/40;
+  }
+
+  .docs-prose :not(pre) > code {
+    @apply rounded-md border border-zinc-800 bg-zinc-900 px-1.5 py-0.5 font-mono text-[0.85em] text-ember-300;
+  }
+
+  .docs-prose pre {
+    @apply overflow-x-auto p-4 text-[13px] leading-6 text-zinc-200;
+  }
+
+  .docs-prose pre code {
+    @apply font-mono;
+  }
+
+  .docs-prose input[type="checkbox"] {
+    @apply mr-2 accent-ember-500;
+  }
+
+  .docs-prose img {
+    @apply rounded-xl border border-zinc-800;
+  }
+}
+
+/* Code blocks rendered by CodeBlock (Shiki HTML inside a scroll container) */
+.code-scroll pre {
+  margin: 0;
+  overflow-x: auto;
+  padding: 1rem;
+  font-size: 13px;
+  line-height: 1.5rem;
+  color: #e4e4e7;
+}
+
+.code-scroll pre.shiki,
+.code-scroll pre.shiki-plain {
+  background-color: transparent !important;
+}
+
+.code-scroll pre code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+}
+
+/* highlight.js token fallback, kept for static snippets if ever rendered without Shiki */
+.hljs-comment,
+.hljs-quote {
+  color: #71717a;
+  font-style: italic;
+}
+
+.hljs-keyword,
+.hljs-selector-tag,
+.hljs-doctag {
+  color: #fb923c;
+}
+
+.hljs-string,
+.hljs-regexp,
+.hljs-addition {
+  color: #fcd34d;
+}
+
+.hljs-number,
+.hljs-literal {
+  color: #fdba74;
+}
+
+.hljs-title,
+.hljs-title.function_,
+.hljs-section {
+  color: #fef3c7;
+}
+
+.hljs-type,
+.hljs-title.class_,
+.hljs-built_in {
+  color: #fca5a5;
+}
+
+.hljs-attr,
+.hljs-attribute,
+.hljs-variable,
+.hljs-property,
+.hljs-template-variable {
+  color: #93c5fd;
+}
+
+.hljs-operator,
+.hljs-punctuation {
+  color: #d4d4d8;
+}
+
+.hljs-meta,
+.hljs-symbol,
+.hljs-bullet {
+  color: #a1a1aa;
+}
+
+.hljs-deletion {
+  color: #fca5a5;
+  background-color: rgba(248, 113, 113, 0.08);
+}

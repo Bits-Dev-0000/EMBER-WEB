@@ -1,0 +1,12 @@
+{
+  "title": "Forge toolchain",
+  "pages": [
+    "overview",
+    "cli",
+    "package-manager",
+    "manifest",
+    "lockfile",
+    "registry",
+    "architecture"
+  ]
+}

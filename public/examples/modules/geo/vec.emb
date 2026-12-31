@@ -1,0 +1,12 @@
+// Module `geo/vec` imports `math` itself and uses its alias.
+import "../lib/math.emb" as m
+
+fn manhattan_distance(x: Int, y: Int) -> Int {
+    let p = m::Point { x: x, y: y }
+    return p.sum()
+}
+
+fn scale_add(a: Int, b: Int, factor: Int) -> Int {
+    let sum = m::add(a, b)
+    return sum * factor
+}

@@ -1,0 +1,32 @@
+// A tour of Ember: recursion, control flow, string concatenation and moves.
+
+fn fib(n: Int) -> Int {
+    if n < 2 {
+        return n
+    }
+    return fib(n - 1) + fib(n - 2)
+}
+
+fn exclaim(text: String, times: Int) -> String {
+    var result = text
+    var i = 0
+    while i < times {
+        result = result + "!"
+        i = i + 1
+    }
+    return result
+}
+
+fn add(a: Int, b: Int) -> Int {
+    return a + b
+}
+
+fn main() {
+    let greeting = "Hello, Ember"
+    print(greeting)
+    print(exclaim(greeting, 1))
+    print(fib(5))
+    print(fib(10))
+    print(add(7, 8))
+    print("fib works")
+}

@@ -1,0 +1,85 @@
+// Control flow: if / else if / else, while loops, recursion, and flags.
+// Ember has no for, loop, break, or continue; loops are written with `while`
+// and early exit uses a condition or a flag variable.
+
+fn fib(n: Int) -> Int {
+    if n < 2 {
+        return n
+    }
+    return fib(n - 1) + fib(n - 2)
+}
+
+fn gcd(a0: Int, b0: Int) -> Int {
+    var a = a0
+    var b = b0
+    while b != 0 {
+        let r = a % b
+        a = b
+        b = r
+    }
+    return a
+}
+
+fn is_leap(year: Int) -> Bool {
+    if year % 400 == 0 {
+        return true
+    } else if year % 100 == 0 {
+        return false
+    } else if year % 4 == 0 {
+        return true
+    } else {
+        return false
+    }
+}
+
+fn sum(xs: [Int]) -> Int {
+    var total = 0
+    var i = 0
+    while i < len(xs) {
+        total = total + xs[i]
+        i = i + 1
+    }
+    return total
+}
+
+// Nested loops with a flag instead of break.
+// Returns i * 100 + j for the first pair summing to target, or -1.
+fn find_pair(xs: [Int], target: Int) -> Int {
+    var found = -1
+    var i = 0
+    while i < len(xs) && found == -1 {
+        var j = i + 1
+        while j < len(xs) && found == -1 {
+            if xs[i] + xs[j] == target {
+                found = i * 100 + j
+            }
+            j = j + 1
+        }
+        i = i + 1
+    }
+    return found
+}
+
+fn main() {
+    let score = 75
+    if score >= 90 {
+        print("A")
+    } else if score >= 80 {
+        print("B")
+    } else if score >= 70 {
+        print("C")
+    } else {
+        print("F")
+    }
+
+    print(fib(10))            // 55
+    print(gcd(48, 18))        // 6
+    print(is_leap(2000))      // true
+    print(is_leap(1900))      // false
+    print(is_leap(2024))      // true
+
+    // Array literals passed directly avoid moving a local array twice.
+    print(sum([1, 2, 3, 4, 5]))          // 15
+    print(find_pair([1, 2, 3, 4, 5], 9)) // 304 (indices 3 and 4)
+    print(find_pair([1, 2, 3], 99))      // -1
+}

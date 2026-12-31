@@ -1,0 +1,61 @@
+// Generic functions, structs, and enums; type arguments are inferred.
+// Explicit generic arguments like `id::<Int>(7)` are not supported.
+
+struct Box<T> {
+    value: T,
+}
+
+enum Opt<T> {
+    Some(T),
+    None,
+}
+
+fn id<T>(x: T) -> T {
+    return x
+}
+
+fn first<T>(xs: [T]) -> T {
+    return xs[0]
+}
+
+fn wrap<T>(x: T) -> Box<T> {
+    return Box { value: x }
+}
+
+fn unwrap_box<T>(b: Box<T>) -> T {
+    return b.value
+}
+
+// A generic function with a fallback value. Matching moves the payload into
+// `keep`; `None` keeps the fallback.
+fn unwrap_or<T>(opt: Opt<T>, fallback: T) -> T {
+    var keep = fallback
+    match opt {
+        Opt::Some(v) => { keep = v }
+        Opt::None => { }
+    }
+    return keep
+}
+
+fn main() {
+    // Inference from argument types.
+    print(id(7))        // 7
+    print(id("text"))   // text
+    print(id(true))     // true
+
+    // Inference through struct fields and array elements.
+    print(unwrap_box(wrap(42))) // 42
+    let word = wrap("hello")
+    print(word.value)           // hello
+    print(first([10, 20, 30]))  // 10
+
+    // Nested generic instantiations.
+    let nested = Box { value: Box { value: 7 } }
+    print(nested.value.value)   // 7
+
+    let some: Opt<String> = Opt::Some("yes")
+    print(unwrap_or(some, "no")) // yes
+    // A `None` needs a type annotation or context to pin down T.
+    let none: Opt<Int> = Opt::None
+    print(unwrap_or(none, 5))    // 5
+}
