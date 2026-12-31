@@ -105,7 +105,7 @@ export default async function ExamplePage({ params }: { params: Promise<{ path: 
       </header>
 
       <div className="mt-8 grid gap-8 lg:grid-cols-[240px_minmax(0,1fr)]">
-        <aside className="hidden lg:block">
+        <aside className="example-sidebar">
           <div className="sticky top-24 max-h-[calc(100vh-7rem)] overflow-y-auto pb-8 pr-2">
             <p className="px-3 text-xs font-semibold uppercase tracking-[0.16em] text-zinc-500">Example files</p>
             <ul className="mt-2 space-y-0.5">
