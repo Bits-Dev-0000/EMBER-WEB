@@ -80,7 +80,7 @@ emberc --version
 forge --version
 ```
 
-`emberc --version` (and `-V`) prints `emberc 0.1.0`. `forge --version` prints the Forge version.
+`emberc --version` (and `-V`) prints `emberc 0.1.0`. `forge --version` prints `forge 0.1.0`.
 
 ### macOS and source builds
 

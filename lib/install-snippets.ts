@@ -17,8 +17,7 @@ git --version     # optional, needed for forge registry sync`,
       'sh ./install.sh',
     ].join('\n'),
   },
-  verify: String.raw`emberc --version
-forge --version`,
+  verify: `emberc --version   # emberc ${RELEASE_VERSION}\nforge --version    # forge ${RELEASE_VERSION}`,
   quickStart: String.raw`$ forge new hello-ember
 $ cd hello-ember
 $ forge run

@@ -378,7 +378,7 @@ export default function InstallClient({ snippets }: { snippets: SnippetBlocks })
         <PageSection id="verify" eyebrow="Last step" title="Verify the installation">
           <p>
             Open a new terminal first, because PATH changes only apply to new terminals. Then run these two commands.
-            You should see <InlineCode>emberc 0.1.0</InlineCode> and the Forge version.
+            You should see <InlineCode>emberc 0.1.0</InlineCode> and <InlineCode>forge 0.1.0</InlineCode>.
           </p>
           <Snippet snippets={snippets} id="verify" />
           <p>

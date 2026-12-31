@@ -320,6 +320,7 @@ also available to library callers.
 | `emberc check <file.emb>` | parse, load imports, type-check, ownership-check; prints nothing on success |
 | `emberc emit-rust <file.emb>` | prints generated Rust source to stdout |
 | `emberc -h` / `--help` / `help` | prints usage to stdout, exit 0 |
+| `emberc -V` / `--version` | prints `emberc <version>` to stdout, exit 0 |
 
 Argument rules: `-o <output>` and `--output <output>` are accepted only for
 `build` (and rejected with a usage error for other commands); missing option
