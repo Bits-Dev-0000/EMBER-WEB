@@ -43,10 +43,10 @@ Requirements support `*`, caret (`^1.0`), tilde (`~1.0`), exact (`=1.0.0`), comp
 
 - The registry is a directory with an index and `.emb` payload files. Seeded packages include `serde` (1.0.0, 1.0.219), `http` (0.2.0, 0.3.0), `json` (1.0.0), `math` (0.1.0, 0.2.0), and `text` (1.0.0). `http 0.3.0` and `json 1.0.0` depend on `serde ^1.0`.
 - Payloads are plain text `<name>-<version>.emb` files.
-- A downloaded payload is verified by SHA-256 and then cached at `<forge_home>/pkg/cache/<hex>`.
+- A downloaded archive is verified by SHA-256, cached at `<forge_home>/pkg/cache/<hex>`, and unpacked into `.forge/deps/<name>/` so `emberc` can import its modules.
 - Forge's global directory is `~/.forge` (or `%USERPROFILE%\.forge` on Windows), overridden by `FORGE_HOME`.
 - The default registry is hosted over HTTP at `https://forge-registry.vercel.app`; Forge fetches it with system `curl`. `FORGE_REGISTRY` or `<forge_home>/registry-url` can point to another HTTP registry. Git-hosted and local registry directories are also supported through `forge registry sync` with Git.
-- Only registry dependencies are supported; one version per package is installed; dependency payloads are not compiled or linked into your program.
+- Only registry dependencies are supported; one version per package is installed. Modules from installed packages load during `forge build`, `run`, `check`, `test`, and `doc` via `EMBER_DEPS`.
 
 ### Useful commands
 
@@ -71,13 +71,13 @@ $ forge cache clean
 
 ## Cons
 
-- Dependencies are not compiled or linked, so packages are metadata/payload downloads rather than usable libraries in the current toolchain.
+- `forge build`, `run`, `check`, `test`, and `doc` pass `.forge/deps` to `emberc`; other direct `emberc` calls need `EMBER_DEPS` set to import packages.
 - One version per package: no side-by-side versions.
 - `forge registry sync` needs `curl` for HTTP registries (the default) and Git for git/local registry directories.
 
 ## Consistency implications
 
-Because dependency payloads are not compiled or linked, your program cannot `import` them; use them as registry records only. Because one version per package is resolved, diamond dependencies with incompatible ranges fail resolution. Because lockfile reuse depends on manifest satisfaction, changing a requirement triggers a fresh resolve.
+Because installed packages unpack into `.forge/deps/<name>/`, import them by package name (for example `import rand::lib as rand`) after `forge install`. Because one version per package is resolved, diamond dependencies with incompatible ranges fail resolution. Because lockfile reuse depends on manifest satisfaction, changing a requirement triggers a fresh resolve.
 
 ## Effects
 

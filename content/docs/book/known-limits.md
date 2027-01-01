@@ -45,7 +45,7 @@ Ember 0.1.0 and Forge 0.1.0 are early releases. This appendix lists what the cur
 - **Multi-file modules** load each canonical file once under the first alias; cycles are rejected.
 - **`forge test` compiles each test file with `rustc`** because it uses the real Ember compiler through `emberc test`. Test files need no `main`; they can use the full language.
 - **`forge fmt` and `forge doc`** call `emberc fmt` and `emberc doc` and use the real Ember parser. Formatting and docs need no `rustc`.
-- **Forge packages** are registry payloads only; dependency payloads are not compiled or linked, and only one version per package is installed.
+- **Forge packages** unpack into `.forge/deps/<name>/` on `forge install` and load through `import <name>::<module>`; only one version per package is installed.
 - **Forge registry sync** uses system `curl` for HTTP registries (the default hosted registry) and Git for git/local registry directories.
 - **Prebuilt archives** exist for Windows x64 and Linux x64; macOS builds from source.
 - **`emberc` needs `rustc` 1.85+** at run time even when installed from an archive.

@@ -72,4 +72,4 @@ Because each file is inlined and its declarations prefixed with the first alias,
 
 ## Effects
 
-Keep modules small and acyclic. Use a clear directory layout (`geo/vec.emb`, `lib/math.emb`) and import with `as` aliases when the default alias is unclear. Put shared helpers in files that do not import back into their callers. For package-level dependencies, Forge handles separate `.emb` payloads, not module imports (see [Packages and Toolchain](/docs/book/packages-toolchain)).
+Keep modules small and acyclic. Use a clear directory layout (`geo/vec.emb`, `lib/math.emb`) and import with `as` aliases when the default alias is unclear. Put shared helpers in files that do not import back into their callers. For package-level dependencies, run `forge install` and import installed modules by package name, such as `import rand::lib as rand` (see [Packages and Toolchain](/docs/book/packages-toolchain)).
