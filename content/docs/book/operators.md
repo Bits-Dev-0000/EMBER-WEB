@@ -20,7 +20,7 @@ From highest to lowest:
 | 7 | `&&` | left to right, short-circuit, `Bool` only |
 | 8 | `\|\|` | left to right, short-circuit, `Bool` only |
 
-Assignment (`=`) is a statement, not an expression. Parentheses group expressions. There are no compound assignment operators (`+=`, `-=`, etc.) and no `&` borrow operator.
+Postfix `?` has the same tight precedence as `.field` and `[i]`: `get()?.value` unwraps first. Assignment (`=`) is a statement, not an expression. Parentheses group expressions. There are no compound assignment operators (`+=`, `-=`, etc.) and no `&` borrow operator.
 
 ## Built-in operand rules
 
@@ -28,14 +28,14 @@ Assignment (`=`) is a statement, not an expression. Parentheses group expression
 | --- | --- | --- |
 | `+` | `Int`, `Float`, `String` (same type on both sides) | same type |
 | `-`, `*`, `/` | `Int` or `Float` (same type) | same type |
-| `%` | `Int` only | `Int` |
+| `%` | `Int` or `Float` (same type) | same type |
 | `<`, `<=`, `>`, `>=` | `Int`, `Float`, `String` | `Bool` |
 | `==`, `!=` | any unified type | `Bool` |
 | `&&`, `\|\|` | `Bool` | `Bool` |
 | unary `-` | `Int` or `Float` | same type |
 | unary `!` | `Bool` | `Bool` |
 
-Mixed operand types are rejected (`mismatched operand types for '+'`). There is no implicit numeric conversion and no float remainder.
+Mixed operand types are rejected (`mismatched operand types for '+'`). There is no implicit numeric conversion; `%` works on `Int` and `Float`.
 
 ## Operator overloading
 
@@ -82,7 +82,6 @@ fn main() {
 ## Cons
 
 - No compound assignment and no operator overloading for `&&`/`||`.
-- `%` on floats is unavailable.
 - Chained comparisons like `a < b < c` do not mean a range; the first comparison yields `Bool`, which cannot be compared to `Int`.
 
 ## Consistency implications

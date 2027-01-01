@@ -37,6 +37,7 @@ description: "Commands, flags, output paths, environment variables, and rustc di
 | Variable | Effect |
 | --- | --- |
 | `EMBER_RUSTC` | Full path to the `rustc` executable. Takes priority over all other discovery. |
+| `EMBER_CACHE_DIR` | Directory for cached compiled executables. |
 | `EMBER_COLOR` | Force or disable ANSI colour in diagnostics. |
 | `NO_COLOR` | Disable ANSI colour (standard convention). |
 
@@ -57,7 +58,7 @@ If none works, compilation fails with a backend error. Rust 1.85 or newer is req
 3. Lower to one Rust source file with an embedded runtime.
 4. Run `rustc --edition 2021 --crate-name ember_program -O` on the generated source.
 
-There is no incremental cache; every `build` and `run` compiles from scratch.
+`build` and `run` are incremental: compiled executables are cached by a fingerprint of the generated Rust, compiler version, and `rustc` binary. When the fingerprint matches, `rustc` is skipped and the cached binary is reused. The cache lives in `EMBER_CACHE_DIR` if set, otherwise `%LOCALAPPDATA%\emberc\cache` on Windows or `$XDG_CACHE_HOME/emberc` / `~/.cache/emberc` elsewhere. The front end still runs on every call.
 
 ## Examples
 
@@ -72,12 +73,13 @@ $ emberc run src/main.emb
 ## Pros
 
 - Useful subcommands with consistent flags and simple exit codes.
+- Cached builds skip `rustc` when nothing changed.
 - `check`, `emit-rust`, `fmt`, and `doc` expose the front end without needing `rustc`.
 - `EMBER_RUSTC` makes non-standard Rust installations easy to support.
 
 ## Cons
 
-- No watch mode, no incremental builds, no emit for other targets.
+- No watch mode, no front-end cache, no emit for other targets.
 - `build` cannot create output directories.
 - `run` mixes compiler errors and child exit codes into one exit code.
 

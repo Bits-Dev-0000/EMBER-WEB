@@ -1,9 +1,9 @@
 ---
 title: "Standard library"
-description: "The ten embedded std:: modules: files, I/O, collections, strings, networking, time, processes, environment, shared state, and errors."
+description: "The eleven embedded std:: modules: files, I/O, collections, strings, networking, time, processes, environment, shared state, tasks, and errors."
 ---
 
-Ember 0.1.0 has ten built-in standard modules. They are ordinary Ember source
+Ember 0.1.0 has eleven built-in standard modules. They are ordinary Ember source
 files compiled by the real front end and embedded in `emberc`; you load them
 with normal imports, and no files are needed on disk.
 
@@ -75,6 +75,13 @@ Arrays are already the language's `Vec`. The module adds array helpers,
 | `vec_get(items, index)` | `Option<T>` |
 | `vec_contains(items, value)` | `Bool` |
 | `vec_reverse(items)` | `[T]` |
+| `vec_pop(items)` | `Option<T>` (last element, without changing the array) |
+| `vec_insert(items, index, value)` | `[T]` (copy with `value` inserted; index clamped to 0..len) |
+| `vec_remove(items, index)` | `[T]` (copy without the element at `index`) |
+| `vec_slice(items, start, end)` | `[T]` (copy of `start..end`; bounds clamped) |
+| `vec_sort(items)` | `[T]` (copy sorted ascending; element type needs `>`) |
+| `vec_map(items, f)` | `[U]` (applies `fn(T) -> U` to each element) |
+| `vec_filter(items, f)` | `[T]` (keeps elements where `fn(T) -> Bool` is true) |
 | `map_insert(m, key, value)` | `Map<K, V>` (replaces an existing key) |
 | `map_get(m, key)` | `Option<V>` |
 | `map_get_or(m, key, default)` | `V` |
@@ -88,6 +95,15 @@ Arrays are already the language's `Vec`. The module adds array helpers,
 | `set_remove(s, value)` | `Set<T>` |
 | `set_len(s)` | `Int` |
 | `set_to_vec(s)` | `[T]` |
+| `hashmap_new()` | `Int` (hash map handle, `Copy`) |
+| `hashmap_set(handle, key, value)` | `Unit` (insert or replace) |
+| `hashmap_get(handle, key)` | `Option<String>` |
+| `hashmap_remove(handle, key)` | `Option<String>` (old value) |
+| `hashmap_contains(handle, key)` | `Bool` |
+| `hashmap_len(handle)` | `Int` |
+| `hashmap_keys(handle)` | `[String]` (sorted) |
+| `hashmap_values(handle)` | `[String]` (ordered by sorted key) |
+| `hashmap_clear(handle)` | `Unit` |
 
 `Map` keeps keys in insertion order and compares keys with `==` (linear
 search). `Set` does the same for values. Create empty values with a typed
@@ -97,6 +113,11 @@ literal:
 let m: collections::Map<String, Int> = collections::Map { keys: [], values: [] }
 let s: collections::Set<Int> = collections::Set { items: [] }
 ```
+
+`hashmap_*` is a runtime hash table with `String` keys and `String` values;
+its handle is an `Int` (`Copy`) and can be shared across tasks. Use
+`str(...)`, `parse_int(...)`, and `parse_float(...)` to store and read numbers
+as text.
 
 ### `std::string`
 
@@ -118,6 +139,13 @@ let s: collections::Set<Int> = collections::Set { items: [] }
 | `repeat(s, times)` | `String` |
 | `format(template, args)` | `String` (replaces each `{}` with the next argument) |
 | `is_empty(s)` | `Bool` |
+| `buffer_new()` | `Int` (string buffer handle, `Copy`) |
+| `buffer_push(handle, text)` | `Unit` (appends `text` without copying existing text) |
+| `buffer_len(handle)` | `Int` (characters currently in the buffer) |
+| `buffer_to_string(handle)` | `String` (copy of the content; buffer keeps its text) |
+| `buffer_clear(handle)` | `Unit` (empties the buffer) |
+
+`buffer_new()` returns a runtime string buffer handle (`Int`, `Copy`). Repeated `buffer_push` appends in place, so building large text in a loop does not copy the whole string after every step. Call `buffer_to_string` when the finished text is needed. Handles are shared across tasks like other runtime handles.
 
 ### `std::net`
 
@@ -192,8 +220,9 @@ impl Instant {
 
 ### `std::sync`
 
-Shared state uses `Int` handles backed by runtime mutexes and atomics. Handles
-are `Copy`, so they can be shared across tasks.
+Shared state uses `Int` handles backed by runtime mutexes, atomics, reader-writer
+locks, semaphores, and barriers. Handles are `Copy`, so they can be shared
+across tasks.
 
 | Function | Returns |
 | --- | --- |
@@ -210,6 +239,37 @@ are `Copy`, so they can be shared across tasks.
 | `atomic_bool_new(value)` | `Int` (handle) |
 | `atomic_bool_load(handle)` | `Bool` |
 | `atomic_bool_store(handle, value)` | `Unit` |
+| `rwlock_new(value)` | `Int` (handle) |
+| `rwlock_get(handle)` | `Int` (shared read) |
+| `rwlock_set(handle, value)` | `Unit` (exclusive write) |
+| `rwlock_add(handle, delta)` | `Int` (new value) |
+| `semaphore_new(permits)` | `Int` (handle) |
+| `semaphore_acquire(handle)` | `Unit` (waits for one permit) |
+| `semaphore_try_acquire(handle)` | `Bool` (false when no permit is free) |
+| `semaphore_release(handle)` | `Unit` |
+| `semaphore_available(handle)` | `Int` (free permits) |
+| `barrier_new(count)` | `Int` (handle) |
+| `barrier_wait(handle)` | `Unit` (waits until `count` tasks arrive) |
+
+### `std::task`
+
+Thread pool and structured-concurrency helpers. Pool and group handles are
+`Int` values (`Copy`).
+
+| Function | Returns |
+| --- | --- |
+| `pool_new(workers)` | `Int` (thread pool handle; at least 1 worker) |
+| `pool_submit(pool, job)` | `Bool` (false when shut down; `job` is `fn() -> Unit`) |
+| `pool_wait(pool)` | `Unit` (wait until all submitted jobs finish) |
+| `pool_shutdown(pool)` | `Unit` (run queued jobs, stop workers, free the handle) |
+| `group_new()` | `Int` (structured-concurrency scope handle) |
+| `group_attach(group, task)` | `Unit` (adds a `Task<T>` to the group) |
+| `group_wait(group)` | `Unit` (waits for every attached task) |
+| `group_cancel(group)` | `Unit` (asks every attached task to stop) |
+| `timeout(task, ms)` | `Option<T>` (`None` on timeout; task keeps running) |
+
+See [`CONCURRENCY.md`](CONCURRENCY.md) for task cancellation, `is_finished`,
+`detach`, bounded channels, non-blocking channel operations, and scopes.
 
 ### `std::error`
 
@@ -233,8 +293,9 @@ impl Error {
 | `ok_or(option, error)` | `Result<T, E>` |
 | `and_then(value, fallback)` | `Result<T, E>` (`fallback` returned for `Err`) |
 
-`std::error` builds on the built-in `Result<T, E>` and `Option<T>` enums. Ember
-has no `?` operator; handle errors with `match` and these helpers.
+`std::error` builds on the built-in `Result<T, E>` and `Option<T>` enums.
+Ember's `?` operator works on `Result` and `Option`; combine it with `match`
+and these helpers.
 
 ## Ownership rules
 
@@ -251,11 +312,16 @@ match fs::read_file(path) { ... }  // last use: move is fine
 
 ## Limits
 
-- `Map` and `Set` are ordered arrays with linear search, not hash tables.
+- `Map` and `Set` are ordered arrays with linear search, not hash tables;
+  `hashmap_*` is a real hash table but takes `String` keys and `String` values
+  only.
 - `std::sync` shares `Int`/`Bool` state through handles, not arbitrary generic
   values.
-- `std::net` exposes blocking TCP/UDP operations only (no `select`, timeouts,
-  or non-blocking sockets).
+- `std::task` pool jobs take no arguments and return `Unit`; scopes discard
+  task results.
+- `std::net` exposes blocking TCP/UDP operations only (no socket timeouts,
+  `select`, or non-blocking sockets; `await_timeout`, `recv_timeout`, and
+  `send_timeout` apply to tasks and channels).
 - `std::io` reads stdin line by line or all at once; there is no buffered
   reader/writer handle type and no file handle type (use the `std::fs` helpers).
 - `std::process` has no spawn/pipe/stdin streaming helpers.

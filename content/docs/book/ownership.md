@@ -38,6 +38,7 @@ Using a non-`Copy` value in a **move position** transfers it:
 - `send(ch, value)` moves `value` into the channel.
 - `spawn(f, args...)` moves its arguments into the child task.
 - `await(task)` moves the task handle.
+- `expr?` moves the `Result`/`Option` operand and yields a fresh unwrapped value.
 
 ### Borrows
 

@@ -87,7 +87,7 @@ fn to_text(value: Int) -> String {
 
 ## Cons
 
-- Turning an `Int` into a `String` needs hand-written code. `print` accepts an `Int` directly, but string concatenation does not convert numbers.
+- `print` accepts an `Int` directly, but string concatenation does not convert numbers automatically; use `str(value)` (or `format_float` for decimals) to build text from numbers.
 - `describe` takes its argument by value, so calling it consumes `box`. Build a fresh `Rectangle` for each call.
 - Use `for i in 0..n` for counts and `for x in xs` for arrays; `break` and `continue` control the loop.
 

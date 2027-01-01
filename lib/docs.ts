@@ -79,57 +79,63 @@ export const BOOK_CHAPTERS: Chapter[] = [
     ],
   },
   {
-    label: '8. Arrays and Strings',
+    label: '8. Standard Library Modules',
     docs: [
-      { slug: 'arrays-strings', title: '8. Arrays and Strings', summary: 'Dynamic arrays, push rules, string concatenation and length, and ownership interactions.' },
+      { slug: 'stdlib', title: '8. Standard Library Modules', summary: 'The eleven embedded std:: modules: files, I/O, collections, strings, networking, time, processes, environment, shared state, tasks, and errors.' },
     ],
   },
   {
-    label: '9. Generics',
+    label: '9. Arrays and Strings',
     docs: [
-      { slug: 'generics', title: '9. Generics', summary: 'Generic structs, enums, and functions, monomorphization, and parsed-only trait bounds.' },
+      { slug: 'arrays-strings', title: '9. Arrays and Strings', summary: 'Dynamic arrays, push rules, string concatenation and length, and ownership interactions.' },
     ],
   },
   {
-    label: '10. Traits and Closures',
+    label: '10. Generics',
     docs: [
-      { slug: 'traits-closures', title: '10. Traits and Closures', summary: 'Trait declarations and impl blocks, function values, closures, and capture rules.' },
+      { slug: 'generics', title: '10. Generics', summary: 'Generic structs, enums, and functions, monomorphization, and trait bounds.' },
     ],
   },
   {
-    label: '11. Testing with Forge',
+    label: '11. Traits and Closures',
     docs: [
-      { slug: 'testing', title: '11. Testing with Forge', summary: 'Writing test_* functions, running forge test, and the built-in evaluator subset.' },
+      { slug: 'traits-closures', title: '11. Traits and Closures', summary: 'Trait declarations and impl blocks, function values, closures, and capture rules.' },
     ],
   },
   {
-    label: '12. Errors and Diagnostics',
+    label: '12. Testing with Forge',
     docs: [
-      { slug: 'errors', title: '12. Errors and Diagnostics', summary: 'How Ember reports errors, why there is no Result or panic in the language, and how to design around it.' },
+      { slug: 'testing', title: '12. Testing with Forge', summary: 'Writing test_* functions, running forge test with the real Ember compiler, and using assert.' },
     ],
   },
   {
-    label: '13. Runtime and Performance',
+    label: '13. Errors and Diagnostics',
     docs: [
-      { slug: 'runtime-performance', title: '13. Runtime and Performance', summary: 'The embedded runtime, native threads, clones, and the cost model of the current compiler.' },
+      { slug: 'errors', title: '13. Errors and Diagnostics', summary: 'How Ember reports errors, diagnostics format, and how to design around them.' },
     ],
   },
   {
-    label: '14. Concurrency',
+    label: '14. Runtime and Performance',
     docs: [
-      { slug: 'concurrency', title: '14. Concurrency', summary: 'spawn, await, and typed channels: guarantees, failure modes, and limits.' },
+      { slug: 'runtime-performance', title: '14. Runtime and Performance', summary: 'The embedded runtime, native threads, clones, and the cost model of the current compiler.' },
     ],
   },
   {
-    label: '15. Packages and Toolchain',
+    label: '15. Concurrency',
     docs: [
-      { slug: 'packages-toolchain', title: '15. Packages and Toolchain', summary: 'Forge.toml, forge.lock, registry resolution, cache, and installing Ember tools.' },
+      { slug: 'concurrency', title: '15. Concurrency', summary: 'Tasks, cancellation, timeouts, channels, scopes, thread pools, and sync primitives.' },
     ],
   },
   {
-    label: '16. Inside the Compiler',
+    label: '16. Packages and Toolchain',
     docs: [
-      { slug: 'compiler', title: '16. Inside the Compiler', summary: 'The lex, parse, import, type, ownership, and code generation pipeline behind emberc.' },
+      { slug: 'packages-toolchain', title: '16. Packages and Toolchain', summary: 'Forge.toml, forge.lock, registry resolution, cache, and installing Ember tools.' },
+    ],
+  },
+  {
+    label: '17. Inside the Compiler',
+    docs: [
+      { slug: 'compiler', title: '17. Inside the Compiler', summary: 'The lex, parse, import, type, ownership, and code generation pipeline behind emberc.' },
     ],
   },
   {

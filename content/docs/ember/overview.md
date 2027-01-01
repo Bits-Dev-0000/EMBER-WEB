@@ -45,18 +45,36 @@ Hello, Developer
 - **Built-in `Option` and `Result` enums**: `Option<T> { Some(T), None }` and
   `Result<T, E> { Ok(T), Err(E) }` are available without declaring them (a
   user-declared enum with the same name wins).
+- **Copy opt-in**: `impl Copy for Foo {}` makes a struct or enum copyable.
+- **Tuples**: `(Int, String)` values with element access `t.0`, destructuring
+  `let (a, b) = t`, and tuple patterns in `match`. A tuple is copyable only
+  when all of its elements are copyable.
+- **Generic impls and methods**: `impl<T> Foo<T> { fn get(self) -> T { ... } }` and generic methods are supported.
+- **Modules**: `pub`, `mod`, `use`, and `export` are accepted for layout; inline `mod { ... }` blocks flatten into the current module.
 - **Closures and function values**: `|x: Int| -> Int { ... }` values with the
-  type `fn(Int) -> Int`; functions can be passed, stored, and spawned.
+  type `fn(Int) -> Int`; functions can be passed, stored, and spawned. Nested
+  `fn` declarations become local closure bindings (non-recursive). A closure
+  can also be written as `fn(x: Int) -> Int { ... }`, and a generic function
+  can be used as a value with explicit type arguments (`id::<Int>`).
+- **Default parameters, overloading, and expression `if`**: trailing defaults
+  (`fn greet(name: String, greeting: String = "Hello")`), overloading of
+  concrete functions and inherent methods by parameter types, and
+  expression-style `let x = if cond { 1 } else { 2 }`.
 - **Pattern matching**: `match` accepts any scrutinee with variant, binding,
-  `_`, and nested variant patterns; missing variants and unreachable arms are
-  reported as warnings (unmatched fallthrough is a no-op at run time).
+  `_`, and nested variant patterns; missing enum variants are compile errors
+  and unreachable arms are warnings.
 - **Multi-file modules**: `import "path/to/module.emb"` or
   `import a::b` with optional `as alias`.
-- **Standard library modules**: ten embedded modules loaded with
+- **Standard library modules**: eleven embedded modules loaded with
   `import std::fs` (also `io`, `collections`, `string`, `net`, `time`,
-  `process`, `env`, `sync`, `error`). See [`docs/STDLIB.md`](docs/STDLIB.md).
-- **Concurrency**: tasks from `spawn(f, args...)` + `await(task)` and typed
-  channels from `channel()`, `send(ch, value)`, `recv(ch)`.
+  `process`, `env`, `sync`, `task`, `error`). See [`docs/STDLIB.md`](docs/STDLIB.md).
+- **Concurrency**: tasks from `spawn(f, args...)` with `await`, `await_timeout`,
+  `detach`, `cancel`, `is_finished`, and `is_cancelled`; typed unbounded and
+  bounded channels (`channel`, `channel_bounded`, `send`, `recv`, `try_send`,
+  `try_recv`, `send_timeout`, `recv_timeout`, `close`); structured-concurrency
+  scopes (`scope_new`, `scope_attach`, `scope_wait`, `scope_cancel`); a thread
+  pool and mutex/atomic/rwlock/semaphore/barrier handles in `std::sync` and
+  `std::task`. See [`docs/CONCURRENCY.md`](docs/CONCURRENCY.md).
 - **Colored diagnostics**: `error[phase]` messages with `file:line:column`
   locations, source snippets with a `^` caret, `= help:` suggestions, and ANSI
   color on interactive terminals and opt-in/opt-out environment variables.
@@ -97,7 +115,7 @@ fn main() {
 
 | Feature | Syntax |
 | --- | --- |
-| Functions | `fn name(a: Int) -> Int { ... }` (`->` omitted or `Unit` means no value) |
+| Functions | `fn name(a: Int, b: Int = 2) -> Int { ... }` (`->` omitted or `Unit` means no value; overloads by parameter types; nested `fn` is a local closure binding) |
 | Bindings | `let x = 1` (immutable), `var x = 1` (mutable), optional `: Type` |
 | Assignment | `x = x + 1` (`var` variables), `s.f = v`, `arr[i] = v` |
 | Composite types | `struct Point { x: Int, y: Int }`, `enum Opt<T> { Some(T), None }`, `[Int]` / `Array<Int>` |
@@ -105,12 +123,12 @@ fn main() {
 | Generics | `fn wrap<T>(x: T) -> Box<T> { ... }`; bounds `fn show<T: Show>(x: T)` |
 | Built-in enums | `Option<T>` (`Some`, `None`), `Result<T, E>` (`Ok`, `Err`) |
 | Closures / functions | `let f = \|x: Int\| -> Int { return x * 2 }; f(21)`; type `fn(Int) -> Int` |
-| Match | `match opt { Opt::Some(v) => { print(v) } Opt::None => { } }`; a missing variant gives a warning |
+| Match | `match opt { Opt::Some(v) => { print(v) } Opt::None => { } }`; a missing variant is a compile error |
 | Imports | `import "lib/math.emb" as m`, `import geo::vec`, `import std::fs` |
-| Concurrency | `let t = spawn(f, 1, 2)`, `await(t)`; `let c = channel()`, `send(c, v)`, `recv(c)`, `close(c)` |
-| Control flow | `if` / `else if` / `else`, `while cond { ... }`, `loop { ... }`, `for i in a..b { ... }`, `for x in array { ... }`, `break`, `continue` |
+| Concurrency | `let t = spawn(f, 1, 2)`, `await(t)`; `let c = channel_bounded(4)`, `send(c, v)`, `recv(c)`, `try_send(c, v)`, `try_recv(c)`, `close(c)`; `cancel(t)`, `await_timeout(t, 100)`, `scope_new()` / `scope_attach` / `scope_wait` |
+| Control flow | `if` / `else if` / `else` (statement or expression with branch values), `while cond { ... }`, `loop { ... }`, `for i in a..b { ... }`, `for x in array { ... }`, `break`, `continue` |
 | Returns | `return expr`, bare `return`, `return` with nothing for `Unit` |
-| Built-ins | `print`, `print_debug`, `len`, `push`, `spawn`, `await`, `channel`, `send`, `recv`, `close`, `str`, `to_int`, `to_float`, `assert`, `clone` |
+| Built-ins | `print`, `print_debug`, `len`, `push`, `spawn`, `await`, `channel`, `channel_bounded`, `send`, `recv`, `close`, `try_send`, `try_recv`, `send_timeout`, `recv_timeout`, `cancel`, `is_cancelled`, `is_finished`, `await_timeout`, `detach`, `scope_new`, `scope_attach`, `scope_wait`, `scope_cancel`, `str`, `to_int`, `to_float`, `parse_int`, `parse_float`, `format_float`, `assert`, `clone` |
 | Operators | `+ - * / %`, `== != < <= > >=`, `&& \|\| !`, unary `-`; overloadable via operator traits |
 | Comments | `// line`, `/// doc line` (read by `emberc doc` and `forge doc`), `/* block */` |
 
@@ -122,7 +140,7 @@ Full details live in [`docs/`](docs/):
 - [`docs/MEMORY_MODEL.md`](docs/MEMORY_MODEL.md) — moves, borrows, loops
 - [`docs/CONCURRENCY.md`](docs/CONCURRENCY.md) — tasks, channels, runtime behavior
 - [`docs/COMPILER.md`](docs/COMPILER.md) — pipeline, modules, crates, CLI, testing
-- [`docs/STDLIB.md`](docs/STDLIB.md) — standard library modules (`std::fs`, `std::io`, `std::collections`, `std::string`, `std::net`, `std::time`, `std::process`, `std::env`, `std::sync`, `std::error`)
+- [`docs/STDLIB.md`](docs/STDLIB.md) — standard library modules (`std::fs`, `std::io`, `std::collections`, `std::string`, `std::net`, `std::time`, `std::process`, `std::env`, `std::sync`, `std::task`, `std::error`)
 
 ## Compiler pipeline
 
@@ -174,6 +192,12 @@ $ emberc --version                        # print emberc <version>
 - `build` writes `<file>.exe` on Windows and `<file>` (extension removed) on
   Unix unless `-o`/`--output` is given. Imports are resolved relative to the
   input file.
+- `build` and `run` are incremental: compiled executables are cached by a
+  fingerprint of the generated Rust, compiler version, and `rustc` binary.
+  When the fingerprint matches, `rustc` is skipped and the cached binary is
+  reused. The cache lives in `EMBER_CACHE_DIR` if set, otherwise
+  `%LOCALAPPDATA%\emberc\cache` on Windows or `$XDG_CACHE_HOME/emberc` /
+  `~/.cache/emberc` elsewhere.
 - `run` compiles into the system temporary directory, runs the program, and
   deletes the temporary executable afterwards. The program's exit code is
   returned.
@@ -298,20 +322,28 @@ way.
 
 Ember is a v0 language and implementation. Notable intentional limits:
 
-- **Trait bounds** are parsed and recorded (`<T: Show>`) but not enforced by
-  type checking or monomorphization; **generic impls and generic methods** are
-  not supported.
-- **`match` is not exhaustiveness-checked**; a missing variant gives a
-  warning (`emberc check`), and at run time missing arms silently do nothing.
-  Pattern matching is statement-only and arm bodies are blocks, not
-  expressions.
-- **No explicit generic arguments** in expressions (`id::<Int>(x)` does not
-  exist); generic calls are inferred from argument types.
+- **Trait bounds** (`<T: Show>`) are validated and checked at generic call
+  sites; generic bodies are monomorphized per concrete type, so trait method
+  calls work for each concrete instantiation. **Generic impls and generic
+  methods** are not supported.
+- **Generic function bodies** are checked when called, per concrete
+  instantiation; unused generic struct and enum declarations are validated
+  with placeholder `Int` types.
+- **`match` is exhaustiveness-checked**: a missing enum variant is a compile
+  error and unreachable arms are warnings. Pattern matching is statement-only
+  and arm bodies are blocks, not expressions.
+- **Explicit generic arguments** are supported on generic function calls
+  (`id::<Int>(x)`, `pair::<Int, String>(a, b)`); when omitted, type arguments
+  are inferred from the arguments. Type argument counts and types are checked.
+- **`?` error propagation** works on `Result<T, E>` and `Option<T>`. It
+  unwraps `Ok`/`Some` or returns early on `Err`/`None`. The enclosing function
+  must return `Result` (with the same error type) or `Option` respectively.
 - **No explicit borrow/lifetime syntax**: none. Ownership is inferred by the
   flow-sensitive pass; there are no `&`, `ref`, or lifetime annotations.
   Shadowing (`let x = 1` then `let x = "text"`) is allowed.
-- **No tuples, maps, or user `Copy`/`Clone`**. Structs/enums containing
-  function-typed fields fail Rust's derives (`Fn` fields are known broken).
+- **No tuples or user `Copy`/`Clone`**. `std::collections` has a
+  string-to-string hash map handle API. Structs/enums containing function-typed
+  fields fail Rust's derives (`Fn` fields are known broken).
 - **Closures are block-bodied only** (no expression-bodied closures). A
   parenthesized expression supports `.field`, `.method(...)`, and `[index]`,
   but `(f)(args)` is not a call form; a closure literal has no direct postfix
@@ -319,8 +351,11 @@ Ember is a v0 language and implementation. Notable intentional limits:
 - **`Int` minimum literal**: `9223372036854775808` is rejected by the lexer,
   so `-9223372036854775808` cannot be written as a literal; use
   `-9223372036854775807 - 1`.
-- **Floats** do not support `%`, and `Float`/`String` values cannot be used
-  where an `Int` is required; there is no implicit numeric conversion.
+- **`Float`/`String` values** cannot be used where an `Int` is required;
+  there is no implicit numeric conversion. Use `str`, `to_int`, `to_float`,
+  `parse_int`, `parse_float`, and `format_float` for conversions and
+  formatting; integer and float literals allow underscores, `0x` hex, and
+  exponents, and `%` works on `Int` and `Float`.
 - **External crates or LLVM backend**: generated code is compiled by `rustc`.
 - **No `for`-else, range step, or iterators**: `for` supports only `a..b`
   (b excluded) and arrays.

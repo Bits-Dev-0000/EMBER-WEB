@@ -18,7 +18,7 @@ Most small languages either hide costs behind a garbage collector or give you a 
 
 1. **One clear ownership rule.** A move of a non-`Copy` value is an error if the value can be used again later. Borrows are inferred for reads; there is no borrow or lifetime syntax in source code.
 2. **Thread-safety by ownership.** A spawned task must not capture non-`Copy` locals that are still usable by the parent. Channels move values between tasks.
-3. **A compact surface.** No macros, no attributes, no `unsafe`, no trait objects, no generic methods, no `?` operator. `Option<T>` and `Result<T, E>` are built-in enums.
+3. **A compact surface.** No macros, no attributes, no `unsafe`, no trait objects. Generic methods and generic `impl` blocks are supported. `Option<T>` and `Result<T, E>` are built-in enums, and the `?` operator propagates `Err`/`None`.
 4. **A single toolchain.** Forge handles project creation, builds, runs, tests, formatting, docs, and packages.
 
 ## The shape of the toolchain
@@ -50,8 +50,8 @@ fn main() {
 
 ## Cons
 
-- The language surface is intentionally incomplete. The standard library is ten embedded `std::` modules (files, I/O, array-based collections, strings, networking, time, processes, environment, shared `Int`/`Bool` state, errors); there is no `?` propagation and no tuples. `match` exhaustiveness and unreachable arms are warnings, not errors.
-- Trait bounds are checked at generic call sites and trait impls are validated, but generic bodies cannot call trait methods through a bound; generic impls and generic methods are not supported.
+- The language surface is intentionally incomplete. The standard library is eleven embedded `std::` modules (files, I/O, array-based collections, strings, networking, time, processes, environment, shared `Int`/`Bool` state and sync primitives, thread pools and task groups, errors); error propagation uses `?` on `Result`/`Option`, and tuples are supported. Missing `match` arms are compile errors; unreachable arms are warnings.
+- Trait bounds are checked at generic call sites and trait impls are validated; generic calls are monomorphized so trait method calls work for concrete types. Generic impls and generic methods are supported. Unused generic function bodies are not checked until called.
 - Generated Rust is not stable across compiler versions.
 
 ## Consistency implications

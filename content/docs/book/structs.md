@@ -33,7 +33,7 @@ fn main() {
 ```
 
 - A struct is declared with `struct Name { field: Type, ... }`. Fields are comma-separated.
-- Values are built with `Point { x: 1, y: 2 }`, where every field is listed.
+- Values are built with `Point { x: 1, y: 2 }`. Every field must be present. Field shorthand `Point { x, y }` uses locals with the same names.
 - Fields are read with `p.x`. Writing `p.x = 5` needs a mutable root binding (`var p`).
 - Inherent methods are declared in `impl Point { ... }`. A method takes `self` as its first parameter and borrows the receiver.
 - Structs can be generic: `struct Box<T> { value: T }`. Generic type arguments are inferred at construction or written explicitly.
@@ -56,7 +56,7 @@ Structs are **non-`Copy`** by default unless all their fields are `Copy`? No: Em
 
 ## Cons
 
-- Every field must be named at construction; there is no field shorthand.
+- Every field must be present at construction. Field shorthand `Point { x, y }` uses locals with the same names; field order does not matter.
 - Moving a non-`Copy` field out of a struct moves the whole struct.
 - No `Copy` opt-in for small structs, so even two-`Int` structs move on assignment and argument passing.
 - Recursive data structures must be built with enums and indirection patterns the language supports (see the enum chapter), not direct recursion.

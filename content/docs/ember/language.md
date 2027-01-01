@@ -58,9 +58,11 @@ let xs: [Int] = []            // empty array needs context
 ```
 
 Numbers do not convert implicitly: `1` is always `Int` and `1.0` is always
-`Float`. There is no `Float` `%`, and `-9223372036854775808` cannot be written
-as a literal because the lexer rejects `9223372036854775808`; use
-`-9223372036854775807 - 1` instead.
+`Float`. Integer literals allow underscores and `0x` hex (`1_000`, `0xFF`);
+float literals allow exponents (`1.5e2`). `%` works on `Int` and `Float`.
+`-9223372036854775808` cannot be written as a literal because the lexer rejects
+`9223372036854775808`; use `-9223372036854775807 - 1` instead. Single-quoted
+character literals (`'a'`) are one-character `String` values.
 
 ## Bindings and assignment
 
@@ -86,8 +88,9 @@ let x = "text"
 
 Assignment targets are variables, fields, and array indices. Assigning to a
 captured variable inside a closure is rejected (`cannot assign to captured
-variable`). String concatenation in a loop is the common pattern for
-accumulating text:
+variable`). For large text built in a loop, use the `std::string` buffer
+(`buffer_new`, `buffer_push`, `buffer_to_string`); plain `+` copies the whole
+text on every step. Small examples often just use `+`:
 
 ```ember
 fn exclaim(text: String, times: Int) -> String {
@@ -116,11 +119,85 @@ fn fib(n: Int) -> Int {
 }
 ```
 
+Parameters may have trailing default values, and concrete top-level functions
+(and inherent methods) may be overloaded by parameter types:
+
+```ember
+fn greet(name: String, greeting: String = "Hello") -> String {
+    return greeting + ", " + name
+}
+
+fn describe(x: Int) -> String { return "int" }
+fn describe(x: String) -> String { return "text" }
+
+fn main() {
+    print(greet("Ember"))          // Hello, Ember
+    print(describe(1))             // int
+    print(describe("a"))           // text
+}
+```
+
+- Defaults must come after all parameters without defaults. They are checked
+  once in an empty scope: a default value cannot see caller locals or earlier
+  parameters.
+- Defaults are not supported on generic functions, generic methods, trait
+  method declarations, or nested functions.
+- A call picks the unique overload whose parameter count (including omitted
+  defaults) and argument types match. If more than one matches, the call is
+  `ambiguous call to overloaded function`. Duplicate parameter signatures are
+  rejected, `main` cannot be overloaded, and an overloaded function name cannot
+  be used as a value.
+- Inherent methods may be overloaded by parameter types. A trait impl cannot
+  define the same method name twice.
+
+A `fn` declaration inside a block defines a local function. It becomes an
+immutable binding holding a closure, may capture outer locals, and defaults to
+returning `Unit` unless `-> Ret` is written. A nested function cannot call
+itself and cannot have default parameters.
+
+```ember
+fn make_adder(n: Int) -> fn(Int) -> Int {
+    fn inner(x: Int) -> Int {
+        return x + n
+    }
+    return inner
+}
+```
+
+A closure can also be written with `fn`:
+
+```ember
+let double = fn(x: Int) -> Int {
+    return x * 2
+}
+```
+
+A generic function can be used as a value when all of its type parameters are
+written explicitly:
+
+```ember
+let as_int = id::<Int>
+print(as_int(7))
+```
 Control flow consists of `if` / `else if` / `else`, `while`, `loop`, `for`,
-and `match`. Conditions must be `Bool`. Braces are required; blocks do not
-produce values, so non-`Unit` functions return explicitly on every path. A
+and `match`. Conditions must be `Bool`. Braces are required. Statement blocks do
+not produce values, so non-`Unit` functions return explicitly on every path; a
 function with a non-`Unit` return type whose body can fall through is a type
 error.
+
+`if` can also be used as an expression. Each branch is a block whose final
+expression is the branch value. Both branches must have the same type; a
+missing `else` branch has type `Unit`.
+
+```ember
+let label = if n < 0 { "negative" } else if n == 0 { "zero" } else { "positive" }
+let total = if ok {
+    let base = 10
+    base + 5
+} else {
+    0
+}
+```
 
 ```ember
 var i = 0
@@ -154,15 +231,44 @@ for x in [10, 20] {
 }
 ```
 
-`match` on an enum gives a `warning[type]` from `emberc check` when a variant
-has no arm and there is no wildcard or binding arm. Arms after a catch-all arm
-(`_` or a binding) and duplicate arms that cover the same variant again give
-`unreachable match arm` warnings. The program still compiles and an unmatched
-value does nothing at run time.
+`match` on an enum is exhaustive-checked: a missing variant with no wildcard or
+binding arm is a compile error (`non-exhaustive \`match\`: missing ...`). Arms
+after a catch-all arm (`_` or a binding) and duplicate arms that cover the same
+variant again give `unreachable match arm` warnings.
 
 Bare `return` (or `return` with no following expression) returns `Unit`; a
 bare `return` may be written before `}`, `;`, or at the end of a block.
 Statements are separated by newlines or `;`.
+
+## The `?` operator
+
+Postfix `?` unwraps a `Result<T, E>` or `Option<T>` value. On `Ok(v)` or
+`Some(v)` it produces `v`; on `Err(e)` or `None` it returns early from the
+enclosing function.
+
+```ember
+fn get(ok: Bool) -> Result<Int, String> {
+    if ok {
+        return Ok(7)
+    }
+    return Err("bad")
+}
+
+fn twice(ok: Bool) -> Result<Int, String> {
+    let n = get(ok)?
+    return Ok(n * 2)
+}
+```
+
+- `?` on `Result<T, E>` requires the enclosing function to return a `Result`
+  whose error type matches `E`; otherwise it reports `mismatched error type in
+  \`?\`: expected ..., found ...`.
+- `?` on `Option<T>` requires the enclosing function to return an `Option`.
+- Using `?` on any other type reports `` `?` expects `Result` or `Option`,
+  found ... ``.
+- `?` consumes its operand. The unwrapped value is a fresh value.
+- `?` works in functions and closures whose return type is `Result` or
+  `Option`. It does not work in `main` (which returns `Unit`).
 
 ## Composite types
 
@@ -187,7 +293,8 @@ fn main() {
 ```
 
 A struct literal must provide every declared field (in any order); duplicate or
-missing fields are type errors. Fields are read with `.field` and written with
+missing fields are type errors. Field shorthand is allowed: `Point { x, y }`
+uses the locals `x` and `y`. Fields are read with `.field` and written with
 `.field = value` when the root binding is `var`.
 
 ### Enums
@@ -209,10 +316,10 @@ fn main() {
 ```
 
 Variants are constructed with `EnumName::Variant` or `EnumName::Variant(value,
-...)`. Unqualified variant names resolve when the variant is unambiguous in
-scope; cross-module variants should be written fully qualified as
-`alias::Enum::Variant`. Match is statement-only: missing variants give a
-warning (not an error), and unmatched values do nothing at run time.
+...)`. Unqualified variant names resolve to the first enum in the program that
+declares a variant with that name; use `Enum::Variant` (or, across modules,
+`alias::Enum::Variant`) to disambiguate. Match is statement-only: missing
+variants are a compile error unless a wildcard or binding arm is present.
 
 Two enums are built in and need no declaration: `Option<T>` with `Some(T)` and
 `None`, and `Result<T, E>` with `Ok(T)` and `Err(E)`. A user-declared enum with
@@ -235,10 +342,38 @@ fn main() {
 ```
 
 `[T]` is shorthand for `Array<T>`. Array literals need consistent element types;
-an empty literal `[]` takes its type from context. Indexing requires an `Int`
-index and panics at run time when out of bounds. `len(xs)` returns the number of
-elements; `len(s)` on a `String` counts characters. `push(xs, value)` appends to
+an empty literal `[]` takes its type from context. Array indexing requires an
+`Int` index and panics at run time when out of bounds. String indexing `s[i]`
+returns a one-character `String` (`""` when out of range) and cannot be
+assigned to. `len(xs)` returns the number of elements; `len(s)` on a `String`
+counts characters. `push(xs, value)` appends to
 a mutable local `var` array (not a captured or immutable binding).
+### Tuples
+
+```ember
+fn main() {
+    let t = (1, "hi", true)
+    print(t.0)              // 1
+    print(t.1)              // hi
+    let (a, b) = (2, 3)
+    print(a + b)            // 5
+    match t {
+        (x, y, z) => {
+            print(x)
+        }
+    }
+}
+```
+
+A tuple type is written `(T, U, ...)`. A tuple literal is `(expr, expr, ...)`;
+a one-element tuple needs a trailing comma: `(x,)`. Elements are accessed with
+zero-based indices: `t.0`. `let (a, b) = value` destructures a tuple. Tuple
+patterns are supported in `match`. A tuple is copied only when all of its
+elements are copyable.
+
+`std::collections` adds copy-returning array helpers: `vec_contains`,
+`vec_reverse`, `vec_pop`, `vec_insert`, `vec_remove`, `vec_slice`, `vec_sort`,
+`vec_map`, and `vec_filter`.
 
 ## Generics
 
@@ -261,13 +396,21 @@ fn main() {
 
 Generics are monomorphized per concrete use: each generic function call and
 each concrete struct/enum instantiation produces a specialized version. Type
-arguments are inferred from the call/context; explicit generic arguments in
-expressions (for example `id::<Int>(x)`) are not supported. Trait bounds
+arguments are inferred from the call/context, or written explicitly after the
+function name with `::<...>` (for example `id::<Int>(x)` or
+`pair::<Int, String>(a, b)`). The explicit list is checked for count and for
+known types; a non-generic function called with explicit type arguments reports
+`function \`f\` is not generic and takes no type arguments`. Trait bounds
 (`<T: Show>`) are checked when a generic function is called: the concrete type
 argument must have an `impl Trait for Type` block, otherwise the call reports
 `type ... does not implement trait ...`. Unknown bound names and conflicting
 trait impls are rejected. Generic `impl` blocks and generic methods are not
-supported. Recursive struct or enum definitions are rejected.
+supported. Recursive struct or enum definitions are rejected. Generic struct
+and enum declarations are validated even when unused, using placeholder `Int`
+arguments. Generic function bodies are checked when the function is called;
+an unused generic function body is not type-checked. Each call substitutes the
+concrete type arguments, so trait and inherent method calls inside a generic
+body resolve against the concrete type.
 
 ## Traits, methods, and operator overloading
 
@@ -319,7 +462,7 @@ method named `add`, `sub`, `mul`, `div`, `rem`, `eq`, or `lt` on the operand
 type; `!=` negates `eq`, and ordering operators use `lt` (negated or with
 swapped operands as appropriate). Comparison methods must return `Bool`. When a
 type has no matching method, the built-in rules apply (`+` on
-`Int`/`Float`/`String`, `- * /` on `Int`/`Float`, `%` on `Int`, ordering on
+`Int`/`Float`/`String`, `- * /` on `Int`/`Float`, `%` on `Int`/`Float`, ordering on
 `Int`/`Float`/`String`, `==`/`!=` on any unified type). `&&` and `||` cannot be
 overloaded. The method body receives the operands as borrowed arguments, so
 overloaded operators do not move their operands.
@@ -361,20 +504,38 @@ postfix chain directly (`|...| { ... }(x)` is not a call form).
 | `spawn(f, args...)` | starts `f(args...)` on a new thread, returns `Task<R>` |
 | `await(task)` | waits for a `Task<T>` and returns its `T` |
 | `channel()` | creates a fresh `Channel<T>` |
-| `send(ch, value)` | sends a value on a channel |
+| `send(ch, value)` | sends a value on a channel (waits when a bounded channel is full) |
 | `recv(ch)` | blocks until a value is available and returns it |
 | `close(ch)` | marks a channel closed; later `send` panics with `channel closed` |
+| `channel_bounded(cap)` | creates a `Channel<T>` that holds at most `cap` values |
+| `try_send(ch, value)` | non-blocking send; returns `Bool` (false when full or closed) |
+| `try_recv(ch)` | non-blocking receive; returns `Option<T>` |
+| `send_timeout(ch, value, ms)` | waits up to `ms` milliseconds for space; returns `Bool` |
+| `recv_timeout(ch, ms)` | waits up to `ms` milliseconds for a value; returns `Option<T>` |
+| `cancel(task)` | asks a task to stop (checked with `is_cancelled()`) |
+| `is_cancelled()` | true when the current task was asked to stop |
+| `is_finished(task)` | true after the task has completed |
+| `await_timeout(task, ms)` | waits up to `ms` milliseconds; returns `Option<T>` |
+| `detach(task)` | lets the task finish in the background |
+| `scope_new()` | creates a structured-concurrency scope handle (`Int`) |
+| `scope_attach(scope, task)` | adds a task to a scope |
+| `scope_wait(scope)` | waits for every task attached to the scope |
+| `scope_cancel(scope)` | cancels every task attached to the scope |
 | `str(value)` | turns `Int`, `Float`, `Bool`, or `String` into a `String` |
 | `to_int(float)` | truncates a `Float` to `Int` (values outside the `Int` range saturate) |
 | `to_float(int)` | converts an `Int` to `Float` |
+| `parse_int(text)` | parses decimal or `0x` hex text as `Option<Int>` |
+| `parse_float(text)` | parses text as `Option<Float>` |
+| `format_float(value, decimals)` | formats a `Float` with a fixed number of decimals |
 | `assert(cond)` | panics with `assertion failed` when `cond` is `false` |
 | `assert(cond, message)` | panics with `message` (a `String`) when `cond` is `false` |
 | `clone(value)` | borrows `value` and returns an independent copy of the same type; rejects `Task` |
 
 Built-in names cannot be redefined. `print` uses display formatting for
-primitives and debug formatting for aggregates. `spawn`, `await`, `channel`,
-`send`, `recv`, and `close` are described in [`CONCURRENCY.md`](CONCURRENCY.md).
-`assert` is used by `emberc test` and `forge test`.
+primitives and debug formatting for aggregates. `spawn`, `await`, channels,
+task lifecycle, and structured-concurrency scopes are described in
+[`CONCURRENCY.md`](CONCURRENCY.md). `assert` is used by `emberc test` and
+`forge test`.
 
 ## Modules and imports
 
@@ -390,7 +551,7 @@ import "lib/math.emb" as m
 // import geo::vec         // loads geo/vec.emb, default alias `vec`
 
 fn main() {
-    print(m.add(1, 2))
+    print(m::add(1, 2))
 }
 ```
 
@@ -422,16 +583,17 @@ caret, and `= help:` suggestions where the compiler has advice.
 The standard library is available as embedded modules imported with
 `import std::fs`, `import std::io`, `import std::collections`,
 `import std::string`, `import std::net`, `import std::time`,
-`import std::process`, `import std::env`, `import std::sync`, and
-`import std::error`. See [`STDLIB.md`](STDLIB.md) for every function.
+`import std::process`, `import std::env`, `import std::sync`,
+`import std::task`, and `import std::error`. See [`STDLIB.md`](STDLIB.md) for
+every function.
 
-Ember v0 intentionally omits: generic impls/methods, explicit generic
-arguments at call sites, `match` exhaustiveness errors (only a warning),
-explicit borrow/lifetime syntax, user-defined `Copy`/`Clone` traits (use the
-`clone(x)` built-in), field-level move tracking, full borrow checking,
-multi-span diagnostics, tuples and maps, range steps, nested functions,
-expression-bodied closures, string indexing or methods, and implicit numeric
-conversions (use `str`, `to_int`, and `to_float`). `///` doc comments are read by the doc commands,
-not by the lexer. Structs/enums containing function-typed fields fail Rust's
+Ember v0 intentionally omits: generic impls/methods, defaults on generic
+functions, recursive nested functions, explicit borrow/lifetime syntax, user-defined `Copy`/`Clone`
+traits (use the `clone(x)` built-in), field-level move tracking, full borrow
+checking, multi-span diagnostics, tuples, range steps, `match` and loop
+expressions, string methods, and implicit numeric conversions (use `str`,
+`to_int`, and `to_float`; parse text with `parse_int` and `parse_float`;
+`std::collections` has a String-to-String `hashmap_*` API).
+`///` doc comments are read by the doc commands, not by the lexer. Structs/enums containing function-typed fields fail Rust's
 derives because `Arc<dyn Fn>` does not implement `Debug`/`PartialEq`/
 `PartialOrd`.

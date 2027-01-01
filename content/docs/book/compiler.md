@@ -1,5 +1,5 @@
 ---
-title: "16. Inside the Compiler"
+title: "17. Inside the Compiler"
 description: "The lex, parse, import, type, ownership, and code generation pipeline behind emberc."
 ---
 
@@ -21,7 +21,7 @@ source (.emb)
 1. **Module loader.** `import` declarations are resolved relative to the importing file. Each canonical file is loaded once under the first alias. Import cycles are rejected. Imported declarations are prefixed with their alias.
 2. **Lexer.** Produces tokens. Errors are `error[lex]`. Some lexical errors stop at the first failure.
 3. **Parser.** Builds the surface AST. Statements end at newlines or `;`. Trailing tokens on the same line are parse errors unless `}` or end of file. Expressions continue only across lines that end with an operator or open parenthesis. Errors are `error[parse]`.
-4. **Type checker.** Collects all function signatures first, then checks bodies. Infers local types, unifies operator operands, resolves methods, checks generics by monomorphization with placeholder validation of unused declarations, and lowers to typed IR. Errors are `error[type]` and can be collected in batches.
+4. **Type checker.** Collects all function signatures first, then checks bodies. Infers local types, unifies operator operands, resolves methods, monomorphizes generic calls, validates unused generic struct and enum declarations with placeholder types, and lowers to typed IR. Errors are `error[type]` and can be collected in batches.
 5. **Ownership pass.** Checks moves, borrows, and initialization through branches and loops. Errors are `error[ownership]` and can be collected in batches.
 6. **Code generation.** Emits one Rust source file with an embedded runtime. The generated Rust is not a stable API.
 7. **Backend.** Runs `rustc --edition 2021 --crate-name ember_program -O` on the generated source. `rustc` is found through `EMBER_RUSTC`, then `PATH`, then `~/.cargo/bin`. A backend failure reports `error: Rust backend failed:` with `rustc` stderr.
@@ -40,9 +40,9 @@ source (.emb)
 
 ## Cons
 
-- No incremental compilation or caching.
+- `emberc build` and `emberc run` cache compiled executables by a fingerprint of the generated Rust, compiler version, and `rustc` binary. When the fingerprint matches, `rustc` is skipped; the front end still runs each time. `forge build` adds its own fingerprint cache in front of `emberc`.
 - Only one diagnostic span per error; no multi-span labels or secondary notes.
-- Monomorphization and placeholder validation can produce errors in generic code you never call.
+- Unused generic struct and enum declarations are checked with placeholder types and can report errors; unused generic function bodies are not checked until called.
 - Generated Rust changes between releases.
 
 ## Consistency implications

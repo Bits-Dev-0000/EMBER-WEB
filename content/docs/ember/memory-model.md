@@ -95,17 +95,26 @@ What each construct does:
 - **`match`** — the scrutinee is checked in Borrow mode. Each arm starts from
   the incoming state with its pattern bindings live and is checked
   independently; arm states are then merged.
+- **`?`** — the operand is checked in Move mode. The unwrapped value is a
+  fresh live value; the early `Err`/`None` return path ends the current path
+  like `return`.
 
 ### Built-in functions and ownership
 
 | Built-in | Argument modes |
 | --- | --- |
 | `print`, `print_debug`, `len` | all arguments Borrow |
+| `parse_int(text)`, `parse_float(text)`, `format_float(value, decimals)` | all arguments Borrow |
 | `push(xs, x)` | `xs` Borrow, `x` Move |
 | `spawn(f, args...)` | all arguments Move |
-| `await(t)`, `channel()` | arguments Move (none for `channel`) |
-| `send(ch, x)` | `ch` Borrow, `x` Move |
-| `recv(ch)` | `ch` Borrow |
+| `await(t)`, `await_timeout(t, ms)`, `detach(t)`, `channel()` | arguments Move (none for `channel`) |
+| `cancel(t)`, `is_finished(t)` | `t` Borrow |
+| `send(ch, x)`, `try_send(ch, x)`, `send_timeout(ch, x, ms)` | `ch` Borrow, `x` Move |
+| `recv(ch)`, `try_recv(ch)`, `recv_timeout(ch, ms)`, `close(ch)` | `ch` Borrow |
+| `channel_bounded(cap)` | `cap` Borrow (an `Int`) |
+| `scope_new()` | no arguments |
+| `scope_attach(scope, task)` | `scope` Borrow, `task` Move |
+| `scope_wait(scope)`, `scope_cancel(scope)` | `scope` Borrow |
 
 So `print(s)` and `len(s)` leave a `String` (or array) usable; `push(xs, x)`
 keeps `xs` usable but consumes `x` if it is non-`Copy`; `send(ch, s)` consumes
@@ -201,11 +210,13 @@ Cycles involving closures are not collected specially.
 ## Tasks and channels
 
 `spawn(f, args...)` consumes the arguments and produces a non-`Copy` `Task<T>`.
-`await(t)` consumes the task (so using `t` again after `await` is an
-ownership error as well as a type error) and returns `T`. `Channel<T>` is a
-`Copy` shared handle: sending and receiving borrow the handle, so the same
-channel can be used repeatedly (and cloned into tasks without moving the
-original handle). Closing behavior is described in
+`await(t)`, `await_timeout(t, ms)`, and `detach(t)` consume the task, so using
+`t` again after one of them is an ownership error. `cancel(t)` and
+`is_finished(t)` only borrow it. `Channel<T>` is a `Copy` shared handle:
+sending, receiving, and closing borrow the handle, so the same channel can be
+used repeatedly (and cloned into tasks without moving the original handle).
+`scope_attach(scope, task)` borrows the `Int` scope handle and moves the task
+into the scope. Closing, cancellation, and scope behavior are described in
 [`CONCURRENCY.md`](CONCURRENCY.md).
 
 ## Runtime and codegen correspondence
@@ -215,15 +226,18 @@ The generated Rust preserves these semantics:
 - Non-`Copy` values are cloned at borrow/read boundaries where needed to keep
   value semantics (`Borrow` expressions emit the inner expression with
   `.clone()` for non-`Copy` types; field/index reads clone in value contexts;
-  `match` clones the scrutinee; captured variables are cloned).
+  `match` moves the scrutinee; captured variables are cloned).
 - `clone(x)` is an explicit copy: the ownership pass borrows `x` (so it stays
   usable), and codegen emits `(x).clone()`. `clone` rejects `Task` values.
 - `String + String` emits a fresh concatenated `String`; assignment to a
-  variable replaces the old binding.
+  variable replaces the old binding. `std::string` string buffers
+  (`buffer_new`/`buffer_push`/`buffer_to_string`) append in place through a
+  `Copy` `Int` handle and avoid copying the whole string on each step.
 - Arrays are `Vec<T>`, structs/enums derive `Clone`, `Debug`, `PartialEq`, and
   `PartialOrd`; function values are `Arc<dyn Fn(...) -> ... + Send + Sync>`.
-- `Channel<T>` wraps `Arc<Mutex<...>>` and is cloned by handle; `Task<T>` is
-  consumed by `join` and panics if cloned or awaited twice.
+- `Channel<T>` wraps `Arc<Mutex<...>>` (queue plus condition variables) and is
+  cloned by handle; `Task<T>` is consumed by `join` and panics if cloned or
+  awaited twice.
 - `push` is emitted as `push(&mut place, value)`, so its first argument must be
   a mutable local place.
 
@@ -245,5 +259,6 @@ The generated Rust preserves these semantics:
   to captured variables is rejected.
 - Structs/enums containing function-typed fields (`Arc<dyn Fn>`) fail Rust's
   `Debug`/`PartialEq`/`PartialOrd` derives.
-- `Task<T>` cannot be cloned; capturing or spawning a `Task` value triggers the
-  runtime clone guard (`Task values cannot be cloned`).
+- `Task<T>` cannot be cloned; `clone(task)` and capturing a `Task` in a
+  closure are type errors. The runtime clone guard (`Task values cannot be
+  cloned`) remains as a backstop.

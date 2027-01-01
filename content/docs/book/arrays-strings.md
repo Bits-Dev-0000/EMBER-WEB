@@ -1,5 +1,5 @@
 ---
-title: "8. Arrays and Strings"
+title: "9. Arrays and Strings"
 description: "Dynamic arrays, push rules, string concatenation and length, and ownership interactions."
 ---
 
@@ -41,7 +41,7 @@ fn main() {
 - String literals are single-line. Escapes: `\n`, `\t`, `\r`, `\\`, `\"`, `\0`.
 - `+` concatenates two `String` values and produces a new `String`.
 - `len(s)` counts characters.
-- There is no indexing (`s[0]` is invalid), no slicing, no comparison helpers beyond `==`/`!=`, no string methods, and no raw or multiline strings.
+- String indexing `s[i]` returns a one-character `String` (`""` when out of range); there is no slicing, no comparison helpers beyond `==`/`!=`, no string methods, and no raw or multiline strings.
 - `String` is non-`Copy`, so passing a string to a value-taking function moves it.
 
 ### Nested access
@@ -50,16 +50,16 @@ Field and index reads borrow the base. Writing into a nested place such as `p.it
 
 ## Pros
 
-- One array type and four operations cover most list work.
+- One core array type covers most list work, and `std::collections` adds copy-returning helpers for common operations.
 - `+` on strings is concise and always produces a fresh owned string.
 - Borrowing for `print` and `len` avoids ceremony.
 
 ## Cons
 
-- No pop, insert, remove, slice, sort, contains, or iteration helpers.
-- No String building buffer; repeated `+` in a loop copies each time.
-- No string indexing means parsing text means character-by-character work by hand.
-- Out-of-bounds access is a runtime panic, not a compile-time error.
+- Core arrays have only `len`, `push`, and indexing; `std::collections` adds copy-returning `vec_contains`, `vec_reverse`, `vec_pop`, `vec_insert`, `vec_remove`, `vec_slice`, `vec_sort`, `vec_map`, and `vec_filter`. No iterator protocol exists beyond `for x in xs` and `a..b` ranges.
+- Repeated `+` in a loop copies the whole string each time; use `std::string::buffer_new` and `buffer_push` to build text without repeated copies.
+- String indexing returns one-character strings, so multi-step text building still works best with `std::string` helpers and `+`; out-of-range indexing returns `""` instead of panicking.
+- Out-of-bounds array access is a runtime panic, not a compile-time error; string indexing returns `""` when out of range.
 
 ## Consistency implications
 

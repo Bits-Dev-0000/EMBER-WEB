@@ -1,5 +1,5 @@
 ---
-title: "10. Traits and Closures"
+title: "11. Traits and Closures"
 description: "Trait declarations and impl blocks, function values, closures, and capture rules."
 ---
 
@@ -79,13 +79,13 @@ fn main() {
 
 ## Cons
 
-- No trait objects, no generic methods, and no generic `impl` blocks; bounds on generics check impls at generic call sites but do not allow trait method calls through the bound inside a generic body.
+- No trait objects. Generic methods and generic `impl` blocks are supported. Bounds on generics check impls at call sites, and each call monomorphizes the body so trait methods resolve against the concrete type.
 - Closures cannot mutate captured variables, and cloning non-`Copy` captures can be expensive.
 - Expression-bodied closures are not accepted.
 
 ## Consistency implications
 
-Because methods borrow `self`, closures that capture a non-`Copy` receiver clone it, so the original and the captured copy are independent. Because trait bounds on generics are checked only at call sites, trait method calls must go through concrete types. Because generic functions cannot be values, higher-order APIs take closures (`fn` types) or concrete functions instead.
+Because methods borrow `self`, closures that capture a non-`Copy` receiver clone it, so the original and the captured copy are independent. Because generic calls are monomorphized and trait bounds are checked at call sites, trait method calls inside a generic body work for concrete types that implement the trait. Because generic functions cannot be values, higher-order APIs take closures (`fn` types) or concrete functions instead.
 
 ## Effects
 

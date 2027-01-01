@@ -1,6 +1,6 @@
 // Traits, inherent methods, Self, generic bounds, and method receivers.
-// Trait bounds are recorded in signatures but not enforced, and impl
-// completeness is not checked.
+// Trait bounds are checked at generic call sites, and impl completeness is
+// validated.
 
 trait Show {
     fn show(self) -> String

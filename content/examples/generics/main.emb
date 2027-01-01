@@ -1,5 +1,5 @@
 // Generic functions, structs, and enums; type arguments are inferred.
-// Explicit generic arguments like `id::<Int>(7)` are not supported.
+// Explicit generic arguments also work: `id::<Int>(7)`.
 
 struct Box<T> {
     value: T,

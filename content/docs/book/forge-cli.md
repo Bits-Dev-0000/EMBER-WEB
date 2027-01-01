@@ -25,7 +25,7 @@ Forge is the Ember toolchain. This appendix lists all commands and how they beha
 | `forge search <query>` | Search registry names and descriptions. |
 | `forge info <package>` | Show description, versions, checksums, and dependencies. |
 | `forge tree` | Print the dependency tree from the lockfile or a fresh resolution. |
-| `forge registry sync` | Clone or update the registry index with Git. |
+| `forge registry sync` | Set the registry: HTTP URLs (the default hosted registry) use system `curl`; git URLs and local paths are cloned or updated with Git. |
 | `forge cache path` | Print the package cache path. |
 | `forge cache clean` | Clear the package cache. |
 
@@ -63,7 +63,7 @@ Forge stores its global data in `~/.forge` (`%USERPROFILE%\.forge` on Windows), 
 ## Cons
 
 - `forge test` needs `rustc` and compiles each test file, so it is slower than an interpreter.
-- `forge registry sync` requires Git.
+- `forge registry sync` requires `curl` for HTTP registries (the default) and Git for git/local registry directories.
 
 ## Consistency implications
 

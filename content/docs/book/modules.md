@@ -46,7 +46,7 @@ fn main() {
 - Each canonical file is loaded once, under the first alias that reached it.
 - Import cycles are rejected during the import phase.
 - Imports run before type checking; a failed import stops compilation at the first error.
-- There is no visibility system: everything declared in a file is visible through its alias.
+- `pub`, `mod`, `use`, and `export` are accepted for module layout, but visibility is not enforced and file modules are not loaded; inline `mod { ... }` blocks flatten into the current module.
 - `import std::fs` (or `import "std/fs.emb"`) loads a built-in standard-library module instead of a file; see the [standard library chapter](/docs/book/stdlib).
 
 ### Multiple files and types
@@ -62,8 +62,8 @@ Imported structs, enums, and traits are referenced through the alias, for exampl
 ## Cons
 
 - Aliases are mandatory at call sites even for frequent helpers.
-- There are no package-level module paths or `mod` declarations; file layout is the only structure.
-- No visibility or re-export keywords.
+- Inline `mod name { ... }` blocks are supported and flatten into the current module. File-level `mod name;` is accepted but does not load a file.
+- `pub`, `use`, and `export` are accepted; visibility and re-export semantics are not enforced.
 - Error diagnostics carry one span each; the CLI snippet shows only that line.
 
 ## Consistency implications

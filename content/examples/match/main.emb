@@ -1,7 +1,7 @@
 // Pattern matching on enums: bindings, wildcards, nested variants.
 // `match` is a statement; each arm is `Pattern => { ... }`.
-// There are no literal patterns and exhaustiveness is not checked, so include
-// a fallback arm when unsure and prefer a trailing `return`.
+// There are no literal patterns; missing enum variants are a compile error,
+// so include a wildcard/binding arm or cover every variant.
 
 enum Shape {
     Circle(Int),

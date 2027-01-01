@@ -44,8 +44,8 @@ fn main() {
 
 ### Matching rules
 
-- `match` clones the scrutinee, so matching does not move the value.
-- Missing variants give a `warning[type]: non-exhaustive \`match\`: missing ...` unless a `_` or binding arm is present. Unreachable arms (after a catch-all, or a duplicate variant arm) also give warnings. Exhaustiveness is a warning, not an error.
+- `match` moves the scrutinee, so matching consumes a non-`Copy` value.
+- Missing variants give a compile error (`non-exhaustive \`match\`: missing ...`) unless a `_` or binding arm is present. Unreachable arms (after a catch-all, or a duplicate variant arm) give warnings.
 - An unqualified variant name resolves to the first enum that declares it.
 - Arms are checked in order; the first matching pattern wins.
 - There is no `if let`, no `let ... else`, no literal patterns, and no match guards.
@@ -60,11 +60,11 @@ fn main() {
 
 - Tagged unions express alternatives without inheritance or virtual dispatch.
 - Pattern matching extracts payloads with readable names.
-- Since matching clones the scrutinee, you can inspect a value and still move or return it later.
+- Since matching moves the scrutinee, inspecting a non-`Copy` value consumes it; clone it first if you need it later.
 
 ## Cons
 
-- Missing arms are only a warning and do nothing at run time. Keep a `_ => { }` arm or cover every variant, and test every variant.
+- Missing arms are compile errors. Keep a `_ => { }` arm or cover every variant, and test every variant.
 - Every match clones the value, which costs more for enums that hold `String` or array payloads.
 - Unqualified variant names can collide across enums and resolve silently to the first declaration.
 

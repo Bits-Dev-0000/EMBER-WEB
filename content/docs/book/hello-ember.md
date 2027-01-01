@@ -59,7 +59,7 @@ $ emberc emit-rust hello.emb
 
 ## Cons
 
-- Every compile invokes `rustc`; there is no incremental cache.
+- `emberc build` and `emberc run` cache compiled executables and skip `rustc` when generated Rust, compiler version, and `rustc` are unchanged.
 - `emberc build` will not create parent directories.
 - The output executable depends on nothing from Ember at run time, but compiling still requires a Rust toolchain.
 

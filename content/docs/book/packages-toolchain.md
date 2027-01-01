@@ -1,5 +1,5 @@
 ---
-title: "15. Packages and Toolchain"
+title: "16. Packages and Toolchain"
 description: "Forge.toml, forge.lock, registry resolution, cache, and installing Ember tools."
 ---
 
@@ -45,7 +45,7 @@ Requirements support `*`, caret (`^1.0`), tilde (`~1.0`), exact (`=1.0.0`), comp
 - Payloads are plain text `<name>-<version>.emb` files.
 - A downloaded payload is verified by SHA-256 and then cached at `<forge_home>/pkg/cache/<hex>`.
 - Forge's global directory is `~/.forge` (or `%USERPROFILE%\.forge` on Windows), overridden by `FORGE_HOME`.
-- `forge registry sync` clones or updates the registry index with Git.
+- The default registry is hosted over HTTP at `https://forge-registry.vercel.app`; Forge fetches it with system `curl`. `FORGE_REGISTRY` or `<forge_home>/registry-url` can point to another HTTP registry. Git-hosted and local registry directories are also supported through `forge registry sync` with Git.
 - Only registry dependencies are supported; one version per package is installed; dependency payloads are not compiled or linked into your program.
 
 ### Useful commands
@@ -73,7 +73,7 @@ $ forge cache clean
 
 - Dependencies are not compiled or linked, so packages are metadata/payload downloads rather than usable libraries in the current toolchain.
 - One version per package: no side-by-side versions.
-- `forge registry sync` needs Git; there is no HTTP registry client yet.
+- `forge registry sync` needs `curl` for HTTP registries (the default) and Git for git/local registry directories.
 
 ## Consistency implications
 

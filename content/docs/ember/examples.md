@@ -98,7 +98,7 @@ impl Show for Point {
     }
 }
 
-// Pattern matching is a statement; has no literal patterns or exhaustiveness check
+// Pattern matching is a statement; missing enum variants are a compile error
 match value {
     Opt::Some(v) => { print(v) }
     Opt::None => { }

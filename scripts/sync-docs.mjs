@@ -35,12 +35,12 @@ const DOCS = {
     'concurrency.md': {
       source: 'EMBER/docs/CONCURRENCY.md',
       title: 'Concurrency',
-      description: 'Tasks, spawn and await, typed channels, thread-safety requirements, and limits.',
+      description: 'Tasks, cancellation, timeouts, channels, structured scopes, thread pools, sync primitives, and limits.',
     },
     'stdlib.md': {
       source: 'EMBER/docs/STDLIB.md',
       title: 'Standard library',
-      description: 'The ten embedded std:: modules: files, I/O, collections, strings, networking, time, processes, environment, shared state, and errors.',
+      description: 'The eleven embedded std:: modules: files, I/O, collections, strings, networking, time, processes, environment, shared state, tasks, and errors.',
     },
     'compiler.md': {
       source: 'EMBER/docs/COMPILER.md',

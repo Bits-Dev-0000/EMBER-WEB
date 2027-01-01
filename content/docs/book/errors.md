@@ -1,9 +1,9 @@
 ---
-title: "12. Errors and Diagnostics"
+title: "13. Errors and Diagnostics"
 description: "How Ember reports errors, why there is no Result or panic in the language, and how to design around it."
 ---
 
-Ember reports problems at compile time through diagnostics and at run time through panics inside the generated Rust. There is no error type in the language.
+Ember reports problems at compile time through diagnostics and at run time through panics inside the generated Rust. Expected failures use values: the built-in `Result<T, E>` and `Option<T>` enums, the `?` operator, and the `std::error` helpers. There is no `panic!` builtin.
 
 ## How it works
 
@@ -28,7 +28,7 @@ error[ownership]: use of moved value `name`
 
 ### Run-time failures
 
-The language has a built-in generic `Result<T, E> { Ok(T), Err(E) }` enum (and `Option<T> { Some(T), None }`), and `std::error` adds an `Error { message, code }` struct plus helpers (`is_ok`, `is_err`, `unwrap_or`, `ok_or`, `and_then`). There is still no `?` operator. Run-time failures are panics in the generated Rust:
+The language has a built-in generic `Result<T, E> { Ok(T), Err(E) }` enum (and `Option<T> { Some(T), None }`), and `std::error` adds an `Error { message, code }` struct plus helpers (`is_ok`, `is_err`, `unwrap_or`, `ok_or`, `and_then`). The `?` operator unwraps `Ok`/`Some` and returns early on `Err`/`None` when the enclosing function returns `Result` or `Option`. Run-time failures are panics in the generated Rust:
 
 - Out-of-bounds array indexing panics.
 - `Task<T>` clone panics; `PartialEq` on tasks always returns false.
@@ -37,7 +37,7 @@ The language has a built-in generic `Result<T, E> { Ok(T), Err(E) }` enum (and `
 - Waiting on a task whose child panicked reports `spawned task panicked`.
 - `push` on a captured or immutable array is rejected at compile time rather than at run time.
 
-Because there is no `panic!` and no `?`, functions either return a value (often a `Result<T, E>` or `Option<T>`) or do not return.
+Because there is no `panic!`, fallible functions return a `Result<T, E>` or `Option<T>` and callers use `?` or `match` to handle failure.
 
 ## Pros
 
@@ -47,14 +47,14 @@ Because there is no `panic!` and no `?`, functions either return a value (often 
 
 ## Cons
 
-- No `?` propagation or error trait; callers match on `Result`/`Option` or use sentinel values.
+- No custom error trait or automatic error conversion; `?` requires the same error type, and callers otherwise use `match` or sentinel values.
 - Diagnostics show one source line and one caret; there are no multi-span labels.
-- Type and ownership errors can arrive together in one run, sometimes with overlapping fixes.
+- Type errors stop before ownership checking, so type errors can hide ownership errors; fix type errors first.
 - Only one span per error, so errors involving two places point at one of them.
 
 ## Consistency implications
 
-Because there is no `?`, APIs that can fail either panic (like indexing), return `Option<T>`/`Result<T, E>` for the caller to `match`, or return a sentinel (`-1` for an index search, an empty string, a Bool flag). Multi-step failure handling is written with `match` or `if`/`else` and early `return` statements. Because `print` rejects `Unit`, functions used only for output return `Unit` and cannot be printed.
+APIs that can fail either panic (like array indexing), return `Option<T>`/`Result<T, E>` for the caller to `?` or `match`, or return a sentinel (`-1` for an index search, an empty string, a Bool flag). Multi-step failure handling uses `?` inside `Result`/`Option` functions, or `match` and early `return` statements. Because `print` rejects `Unit`, functions used only for output return `Unit` and cannot be printed.
 
 ## Effects
 

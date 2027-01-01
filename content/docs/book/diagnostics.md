@@ -32,7 +32,7 @@ error[type]: mismatched types: expected `Int`, found `String`
 | `type` | Type checker | No, collects multiple |
 | `ownership` | Ownership checker | No, collects multiple |
 
-When type and ownership checks both find problems, errors can be reported together in one run. Parse errors prevent type checking, so fix syntax first.
+Ownership checking runs only when type checking succeeds, so type errors can hide ownership errors until the type errors are fixed. Parse errors prevent type checking, so fix syntax first.
 
 ## Backend failures
 
@@ -60,7 +60,7 @@ Colour is controlled by the terminal and environment: `EMBER_COLOR` forces colou
 ## Pros
 
 - The phase name tells you where the problem is in the pipeline.
-- Multiple type and ownership errors reduce edit-compile cycles.
+- Multiple errors within the type checker or within the ownership checker are reported in one run, reducing edit-compile cycles.
 - Exit codes are simple enough for scripts to branch on.
 
 ## Cons
@@ -70,7 +70,7 @@ Colour is controlled by the terminal and environment: `EMBER_COLOR` forces colou
 
 ## Consistency implications
 
-Because early phases stop on the first error, a file can only show one lex, parse, or import error per run. Because type errors stop code generation, you never see backend noise for a program with type errors. Because `emberc run` returns the child's exit code, a program that exits non-zero looks like a compiler failure unless you check the output.
+Because early phases stop on the first error, a file can only show one lex, parse, or import error per run. Because type errors stop ownership checking and code generation, you never see backend noise for a program with type errors. Because `emberc run` returns the child's exit code, a program that exits non-zero looks like a compiler failure unless you check the output.
 
 ## Effects
 

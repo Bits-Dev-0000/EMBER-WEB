@@ -22,11 +22,11 @@ An identifier starts with an ASCII letter (`A`–`Z`, `a`–`z`) or `_`, and con
 
 ## Literals
 
-- **Integers:** decimal digits only, parsed as 64-bit signed `Int`. No underscores, no hex/octal/binary, no suffixes, no sign in the literal. The largest literal is `9223372036854775807`; write the minimum as `-9223372036854775807 - 1`. Leading zeros are decimal (`007` is `7`).
-- **Floats:** digits, a dot, and digits. Both sides are required (`1.5`, `0.0`). No exponent notation, no `.5`, no `1.`, no suffix.
-- **Strings:** double-quoted and single-line. Escapes: `\n`, `\t`, `\r`, `\\`, `\"`, `\0`. Any other escape is an error. There are no raw, byte, or multiline strings and no character literals (`'` is a lex error).
+- **Integers:** decimal digits or `0x`/`0X` hexadecimal, parsed as 64-bit signed `Int`. Underscores are allowed between digits (`1_000`, `0xFF_FF`). No octal/binary, no suffixes, no sign in the literal. The largest literal is `9223372036854775807`; write the minimum as `-9223372036854775807 - 1`. Leading zeros are decimal (`007` is `7`).
+- **Floats:** digits, a dot, and digits (`1.5`, `0.0`), or digits with an exponent (`1e5`, `2.5E-1`). Underscores are allowed (`1_000.5`). No `.5`, no `1.`, no suffix.
+- **Strings:** double-quoted and single-line. Escapes: `\n`, `\t`, `\r`, `\\`, `\"`, `\0`. Any other escape is an error. There are no raw, byte, or multiline strings. Single-quoted character literals (`'a'`, `'\n'`) are one-character `String` values.
 - **Booleans:** `true` and `false` are keyword literals of type `Bool`.
-- **Number boundary:** a number may not be followed directly by a letter, digit, or `_` (`123abc` and `12_3` are errors).
+- **Number boundary:** a number may not be followed directly by a letter or digit (`123abc` and `1.5x` are errors). Underscores inside a literal are allowed (`12_3` is `123`).
 
 ## Comments
 
@@ -44,7 +44,7 @@ An identifier starts with an ASCII letter (`A`–`Z`, `a`–`z`) or `_`, and con
 
 ## Punctuation and rejected characters
 
-Operators and punctuation include `( ) { } [ ] , : ; . :: -> =>`, arithmetic, comparison, and logic operators, `|` for closures, `&` only as part of `&&`. A lone `&` is a lex error with the hint `did you mean &&?`. Characters such as `@`, `#`, `'`, `?`, and `$` are lex errors.
+Operators and punctuation include `( ) { } [ ] , : ; . :: ? -> =>`, arithmetic, comparison, and logic operators, `|` for closures, `&` only as part of `&&`. `?` is a postfix operator on `Result`/`Option` values (`x?`); `::<` starts an explicit type argument list on a generic function call. A lone `&` is a lex error with the hint `did you mean &&?`. Characters such as `@`, `#`, and `$` are lex errors; `'` starts a character literal.
 
 ## Pros
 
@@ -54,8 +54,8 @@ Operators and punctuation include `( ) { } [ ] , : ; . :: -> =>`, arithmetic, co
 ## Cons
 
 - Strict line-continuation rules reject many layouts that work in other languages.
-- No non-ASCII identifiers, no numeric separators, no hex or exponent literals, no string interpolation.
-- `&` and `?` are lex errors, so Rust habits produce immediate syntax failures.
+- No non-ASCII identifiers, no octal/binary literals, no string interpolation.
+- A lone `&` is a lex error, so Rust borrow habits produce immediate syntax failures. Rust's turbofish spelling `::<...>` works only on generic function calls, and the `?` operator works only on `Result`/`Option`.
 
 ## Consistency implications
 

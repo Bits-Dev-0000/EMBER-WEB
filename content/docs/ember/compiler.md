@@ -103,9 +103,11 @@ linked into the compiler; it is only a source template for generated code.
     `If`, `While`, `Match`, `Assign`, `Expr`); `IfStmt`; `ElseBranch`
     (`Block` | `If`); `MatchArm`; `Pattern`; `PatternKind` (`Wildcard`,
     `Binding`, `Variant`).
-  - `Expr`; `ExprKind` (`Int`, `Float`, `Str`, `Bool`, `Var`, `Call`, `Array`,
-    `StructLit`, `Field`, `Index`, `MethodCall`, `Closure`, `Unary`,
-    `Binary`); `UnaryOp` (`Neg`, `Not`); `BinOp` (13 variants, with `symbol`).
+  - `Expr`; `ExprKind` (`Int`, `Float`, `Str`, `Bool`, `Var`, `Call`,
+    `Array`, `StructLit`, `Field`, `Index`, `MethodCall`, `Closure`,
+    `Unary`, `Binary`, `Try`); `Call` carries optional explicit `type_args`;
+    `Try` is postfix `?`. `UnaryOp` (`Neg`, `Not`); `BinOp` (13 variants,
+    with `symbol`).
 - Typed IR (`typed`):
   - `LocalId = u32`.
   - `Type` (`Int`, `Float`, `Bool`, `String`, `Unit`, `Array`, `Struct`,
@@ -121,7 +123,8 @@ linked into the compiler; it is only a source template for generated code.
   - `TypedExprKind`: `Int`, `Float`, `Str`, `Bool`, `Unit`, `Local`, `FnRef`,
     `Closure { params, ret, body, captures }`, `Call { callee, args }`,
     `Array`, `StructLit`, `EnumLit`, `Field`, `Index`, `Borrow`, `Unary`,
-    `Binary`.
+    `Binary`, `Try { base, ret_ty }` (`ret_ty` is the enclosing function's
+    return type).
   - `Callee` (`Builtin` | `User` | `Local`); `Builtin` (`Print`, `PrintDebug`,
     `Len`, `Push`, `Spawn`, `Await`, `Channel`, `Send`, `Recv`).
 
@@ -155,10 +158,16 @@ linked into the compiler; it is only a source template for generated code.
 - `check(program: &Program) -> Result<TypedProgram, Vec<Diagnostic>>`
 - Collects signatures for functions, structs, enums, traits, and impls first so
   declarations can reference each other in any order; checks `main` and
-  builtin redefinition.
+  builtin redefinition. Registers overloads under internal names
+  (`name`, `name__ov1`, ...) and checks default parameter expressions once in
+  an empty scope.
 - Infers local and expression types by unification over the full `Type`
   language (composites, arrays, closures, channels, tasks), resolves names to
-  `LocalId`s, and classifies calls (`Builtin`, `User`, `Local`).
+  `LocalId`s, and classifies calls (`Builtin`, `User`, `Local`). Overload
+  resolution tries candidates with a cloned inference state and expands
+  default arguments into the typed call.
+- Parses expression-style `if` into typed value blocks, and lowers nested `fn`
+  declarations in the parser to immutable closure bindings.
 - Monomorphizes generic functions, structs, and enums on demand per concrete
   use into mangled concrete definitions. Resolves trait/impl methods and
   operator overloads through the built-in operator traits. See
@@ -186,17 +195,27 @@ not linked as a dependency. Public runtime items:
 - `EmberLen` trait and `len<T: EmberLen + ?Sized>(value: &T) -> i64` — string
   length in characters or array length.
 - `push<T>(values: &mut Vec<T>, value: T)`.
-- `Task<T>` with `spawn<F, T>(f: F) -> Task<T>` and `join<T>(task: Task<T>) -> T`.
-  A task joins an OS thread; double await panics (`task already awaited`),
-  a child panic is surfaced on join (`spawned task panicked`), and `Clone`
-  panics (`Task values cannot be cloned`). `Task` is non-`Copy` in Ember.
-- `Channel<T>` with `channel<T>()`, `send<T>(&Channel<T>, T)`,
-  `recv<T>(&Channel<T>) -> T`: an unbounded FIFO queue built from
-  `Arc<Mutex<mpsc>>`; cloning/copying the handle shares it, and
-  closed-channel operations panic (`channel closed`). `Channel` is `Copy` in
-  Ember.
-- Standalone unit tests cover the runtime helpers and `Task`/`Channel`
-  behavior.
+- `Task<T>` with `spawn<F, T>(f: F) -> Task<T>`, `join<T>(task: Task<T>) -> T`,
+  `join_timeout`, `detach`, `cancel`, `is_finished`, and thread-local
+  `is_cancelled`. Each task has a result slot, cancellation flag, and finished
+  flag; double await panics (`task already awaited`), a child panic is
+  surfaced on join (`spawned task panicked`), and `Clone` panics (`Task values
+  cannot be cloned`). `Task` is non-`Copy` in Ember.
+- `Channel<T>` with `channel<T>()`, `channel_bounded<T>(capacity)`,
+  `send`/`try_send`/`send_timeout`, `recv`/`try_recv`/`recv_timeout`, and
+  `close`: a multi-producer, multi-consumer FIFO queue built from
+  `Arc<Mutex<VecDeque<T>>>` with not-empty and not-full condition variables;
+  cloning/copying the handle shares it. Hard closed-channel operations panic
+  (`channel closed`); the try/timeout variants return false/`None`. `Channel`
+  is `Copy` in Ember.
+- Structured scopes (`task_scope_new`/`attach`/`wait`/`cancel`) hold erased
+  task waiters and cancellation flags in an `Int` handle registry.
+- `std::sync` handles back mutexes, atomics, `RwLock<i64>`, counting
+  semaphores, and barriers. `std::task` handles back a fixed worker thread
+  pool with a job queue, active counter, and `wait`/`shutdown`.
+- Standalone unit tests cover the runtime helpers, task lifecycle, bounded
+  channels, scopes, sync primitives, the thread pool, and a concurrency
+  stress test.
 
 ### `ember-compiler`
 
@@ -330,9 +349,9 @@ also available to library callers.
 
 | Command | Behaviour |
 | --- | --- |
-| `emberc build <file.emb> [-o <output>]` | compiles to a native executable |
-| `emberc run <file.emb>` | compiles to a temp executable, runs it, deletes it, returns child exit code |
-| `emberc check <file.emb>` | parse, load imports, type-check, ownership-check; prints `warning[...]` diagnostics (for example a non-exhaustive `match`) to stderr, prints nothing on success |
+| `emberc build <file.emb> [-o <output>]` | compiles to a native executable (reuses the cache when unchanged) |
+| `emberc run <file.emb>` | compiles to a temp executable (cached), runs it, deletes it, returns child exit code |
+| `emberc check <file.emb>` | parse, load imports, type-check, ownership-check; prints `warning[...]` diagnostics (for example an unreachable `match` arm) to stderr, prints nothing on success; non-exhaustive `match` is an error |
 | `emberc emit-rust <file.emb>` | prints generated Rust source to stdout |
 | `emberc fmt [--write] <file.emb>...` | formats files with the real parser (`ember-fmt`); `--write` rewrites files in place |
 | `emberc test <file.emb>...` | builds a panic-catching harness and runs every zero-argument `test_*` function; prints `test <file>::<name> ... ok` / `... FAILED: <message>`; test files need no `main` |
@@ -414,10 +433,14 @@ Expression and statement mapping (selected):
 | user call `f(a, b)` | `ember_<mangled_f>(<a>, <b>)` |
 | function reference / closure | `Arc::new(...)` / `Arc::new(move |...| ...)`; captured non-`Copy` locals are cloned |
 | `spawn(f, a...)` | evaluates `f`/args outside the move closure, calls `__ember_runtime::spawn(move || ...)` |
-| `await(t)` | `__ember_runtime::join(<t>)` |
-| `channel()` / `send` / `recv` | corresponding `__ember_runtime` helpers |
+| `await(t)` / `await_timeout(t, ms)` / `detach(t)` | `join`, `join_timeout`, `detach`; `Option` results are converted to the generated enum |
+| `cancel(t)` / `is_finished(t)` / `is_cancelled()` | `cancel`, `is_finished`, `is_cancelled` |
+| `channel()` / `channel_bounded(n)` / `send` / `try_send` / `recv` / `try_recv` / `close` / timeout variants | corresponding `__ember_runtime` helpers |
+| `scope_new()` / `scope_attach` / `scope_wait` / `scope_cancel` | `task_scope_*` helpers |
+| `std::sync` / `std::task` calls | `std_sync_*` and `std_task_pool_*` runtime functions |
 | `x.field` / `xs[i]` read | `(<base>).field` / `(<base>)[<i>]` cloned via `(...).clone()` |
-| `match` | clones the scrutinee, emits arms, and appends a `_ => {}` fallback |
+| `match` | moves the scrutinee, emits arms, and appends a `_ => {}` fallback |
+| `expr?` | `match` that yields the inner value, or returns `Err(e)`/`None` from the function |
 | unary `op e` | `(op(<e>))` |
 | non-String binary `a op b` | `((<a>) op (<b>))` |
 | String `+` | block building a fresh `String` with `push_str` |
@@ -470,8 +493,8 @@ Generated programs are optimized (`-O`) and standalone.
 | `crates/ember-typeck/src/lib.rs` | 44 | inference, composites, generics/traits/operators, closures, concurrency types, `main`, return paths, diagnostics |
 | `crates/ember-ownership/src/lib.rs` | 21 | moves, borrows, branches, loops, reassignment, composites, closures, tasks/channels |
 | `crates/ember-codegen/src/lib.rs` | 8 | generated shape, examples, composites, closures, generics/operators, concurrency, print borrow, concat |
-| `crates/ember-runtime/src/lib.rs` | 2 | print/length/push and task/channel behavior |
-| `crates/ember-compiler/tests/e2e.rs` | 11 | real builds/runs of examples, composites/closures/generics, concurrency, multi-file imports, import errors, move diagnostics, colored diagnostics, output naming, exit codes |
+| `crates/ember-runtime/src/lib.rs` | 8 | print/length/push, task lifecycle, bounded channels, scopes, sync primitives, thread pool, concurrency stress |
+| `crates/ember-compiler/tests/e2e.rs` | 19 | real builds/runs of examples, composites/closures/generics, concurrency and phase-3 concurrency, concurrency stress, task diagnostics, new literals/indexing/formatting/hashmap, collections array helpers, non-exhaustive match error, multi-file imports, import errors, move diagnostics, colored diagnostics, output naming, exit codes |
 
 The end-to-end tests invoke the built `emberc` binary (and the driver
 library), which in turn invokes the real `rustc`, so they need a working Rust
@@ -489,8 +512,15 @@ to `PATH` or invoke `cargo` by full path; `emberc` finds `rustc` in
 
 ## Current constraints
 
-- No incremental compilation or caching: every `build` re-parses, re-imports,
-  re-checks, and re-emits Rust, then invokes `rustc`.
+- `emberc build` and `emberc run` cache compiled executables by fingerprint:
+  the generated Rust, compiler version, and `rustc` binary (path, size, mtime).
+  The front end still runs on every call, but when the fingerprint matches a
+  cached executable, `rustc` is skipped and the cached binary is reused. The
+  cache lives in `EMBER_CACHE_DIR` if set, otherwise
+  `%LOCALAPPDATA%\\emberc\\cache` on Windows or `$XDG_CACHE_HOME/emberc` /
+  `~/.cache/emberc` elsewhere. The library `build_file` and `emberc test` do
+  not use the cache. (`forge build` also has its own fingerprint cache in front
+  of `emberc`.)
 - Imports are resolved relative to the importing file; the only built-in
   modules are the embedded `std::*` sources (see [`STDLIB.md`](STDLIB.md)).
   There is no package manager, include path configuration, or visibility
@@ -507,7 +537,10 @@ to `PATH` or invoke `cargo` by full path; `emberc` finds `rustc` in
 - Temporary file names use process id and system time in nanoseconds;
   concurrent invocations in one process could collide in principle.
 - Structs/enums with function-typed fields fail Rust's derives in the backend;
-  trait bounds are checked at generic call sites but not used for generic-body
-  dispatch; generic impls/methods and explicit
-  call-site generic arguments are unsupported. See
+  trait bounds are checked at generic call sites and each generic call
+  monomorphizes the body with its concrete types; generic impls/methods are
+  unsupported. Explicit generic call arguments (`id::<Int>(x)`) and the `?`
+  operator are supported. Placeholder validation
+  covers unused generic struct and enum declarations; unused generic function
+  bodies are not type-checked. See
   [`LANGUAGE.md`](LANGUAGE.md) and [`TYPE_SYSTEM.md`](TYPE_SYSTEM.md).

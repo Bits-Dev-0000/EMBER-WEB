@@ -21,6 +21,7 @@ without an explicit conversion (which the language does not provide).
 | String | `String` | `String` | **no** |
 | Unit | `Unit` (or omitted return) | `()` | yes |
 | Array | `[T]` or `Array<T>` | `Vec<T>` | **no** |
+| Tuple | `(T, U, ...)` | `(T, U, ...)` | only if all elements are copyable |
 | Struct | `Name` / `Name<Args>` | generated Rust struct | **no** |
 | Enum | `Name` / `Name<Args>` | generated Rust enum | **no** |
 | Function | `fn(A, B) -> R` | `Arc<dyn Fn(A, B) -> R + Send + Sync>` | yes |
@@ -49,11 +50,43 @@ fn add(a: Int, b: Int) -> Int {
 ```
 
 All function signatures are collected before any body is checked, so recursion
-and forward references work. Duplicate function names, duplicate parameters,
-and redefining a built-in are rejected (`duplicate function \`f\``,
-`duplicate parameter \`p\` in function \`f\``, `cannot redefine builtin function
-\`print\``). `main` must take no parameters, return `Unit`, and exist
-(`missing \`main\` function`).
+and forward references work. Duplicate parameters and redefining a built-in are
+rejected (`duplicate parameter \`p\` in function \`f\``, `cannot redefine
+builtin function \`print\``). `main` must take no parameters, return `Unit`, and
+exist (`missing \`main\` function`).
+
+### Default parameters
+
+A parameter may be written `name: Type = expr`; all parameters after the first
+default must also have defaults (`parameter \`b\` without a default value
+follows a parameter with a default value`). Each default expression is checked
+once against the parameter type in an empty scope:
+
+- It cannot see caller locals or earlier parameters (`undefined variable`).
+- Type mismatches report `mismatched types in default value for parameter
+  \`a\`: expected \`Int\`, found \`String\``.
+- Defaults are rejected on generic functions (`default parameter values are not
+  supported on generic function \`id\``) and on nested functions (parse error).
+- Calls may omit trailing defaulted arguments. The default expression is
+  substituted at the call site; arity errors use `expects N to M arguments`.
+
+### Function overloading
+
+Concrete non-generic top-level functions may share a source name when their
+parameter types differ:
+
+- Two overloads with the same parameter count and parameter types report
+  `duplicate function \`f\``. `main` cannot be overloaded.
+- Calls try each candidate by arity (counting omitted defaults) and unify the
+  argument types. Exactly one match wins; zero matches report an arity or
+  argument-type mismatch; more than one reports `ambiguous call to overloaded
+  function \`f\``. Overloads with generic functions are not allowed.
+- Using an overloaded name as a value reports `overloaded function \`f\` cannot
+  be used as a value`. A single function can still be used as a value as
+  before.
+- Inherent methods on a type may be overloaded the same way. Ambiguous method
+  calls report `ambiguous call to overloaded method`. A trait impl may not
+  define the same method name twice.
 
 Local bindings infer their type from the initializer and may carry an optional
 annotation:
@@ -130,9 +163,11 @@ declares a variant with that name; use `Enum::Variant` (or, across modules,
 
 `[T]` is sugar for `Array<T>`. Array literals unify all element types
 (`mismatched types in array element`); an empty literal `[]` is inferred from
-context. Indexing requires an array base and an `Int` index
-(`cannot index type \`Int\``, `array index must be \`Int\`, found \`String\``),
-and index assignment unifies the element type
+context. Indexing requires an array or `String` base and an `Int` index
+(`cannot index type \`Int\``, `array index must be \`Int\`, found \`String\``).
+String indexing returns a one-character `String` (`""` when out of range) and
+cannot be assigned to (`cannot assign to a string index: strings are
+immutable`). Array index assignment unifies the element type
 (`mismatched types in array assignment: expected \`Int\`, found \`String\``).
 
 ## Generics and monomorphization
@@ -159,23 +194,37 @@ fn first<T>(xs: [T]) -> T {
 ```
 
 - Every generic function call is monomorphized for the concrete argument types
-  into a specialized function name; generic functions cannot be used as values
-  (`generic function \`id\` cannot be used as a value`).
+  into a specialized function name. A generic function can also be used as a
+  value when all of its type arguments are written explicitly, for example
+  `id::<Int>`; the resulting value has the specialized function type. Without
+  type arguments, `generic function \`id\` cannot be used as a value`.
 - Each concrete use of a generic struct or enum (`Box<Int>`, `Opt<String>`)
   creates a distinct instantiation; arity mismatches report `struct \`Box\`
   expects 1 type argument, found 2` (and the enum equivalent).
-- Type arguments are inferred from call arguments or expected types. Explicit
-  generic arguments in expressions (`id::<Int>(x)`) are not supported.
-- Generic declarations are validated even when unused, using placeholder `Int`
-  arguments, which catches recursive declarations and bad field types.
+- Type arguments are inferred from call arguments or expected types. An
+  explicit list may also be written on a generic function call with
+  `::<...>` (`id::<Int>(x)`, `pair::<Int, String>(a, b)`). The count must
+  match (`generic function \`id\` expects 1 type argument, found 2`) and each
+  type is resolved like a normal type expression. Explicit type arguments on a
+  non-generic function report `function \`f\` is not generic and takes no type
+  arguments`; builtins, local function values, and enum variants reject them
+  with a similar message.
+- Generic struct and enum declarations are validated even when unused, using
+  placeholder `Int` arguments, which catches recursive declarations and bad
+  field or variant types. Generic function bodies are type-checked when called
+  or when a generic function value is created: each use substitutes the
+  concrete type arguments and checks the specialized body, so an unused
+  generic function body is not type-checked. Bound names are still validated
+  for every declaration.
 - Generic parameters may record trait bounds (`<T: Show>`). Bound names are
   validated against declared and built-in traits (`unknown trait \`X\` in
   bound for \`T\``). At each generic function call, every concrete type
   argument must have an `impl Trait for Type`; otherwise the checker reports
   `type \`Int\` does not implement trait \`Show\` (required by bound \`T:
-  Show\`)` with a help line. Bounds are not used for method lookup inside the
-  generic body. Generic `impl` blocks and generic methods are rejected
-  (`generic method \`f\` is not supported`).
+  Show\`)` with a help line. Because the body is checked per concrete
+  instantiation, trait and inherent method calls inside the body resolve
+  against the concrete type argument. Generic `impl` blocks and generic
+  methods are rejected (`generic method \`f\` is not supported`).
 
 ## Traits and impls
 
@@ -250,7 +299,7 @@ Without a matching method, built-in rules apply:
 
 - `+`: `Int`, `Float`, or `String`
 - `-`, `*`, `/`: `Int` or `Float`
-- `%`: `Int` only
+- `%`: `Int` or `Float` (floating-point remainder)
 - `<`, `<=`, `>`, `>=`: `Int`, `Float`, or `String`, producing `Bool`
 - `==`, `!=`: any unified type, producing `Bool`
 - `&&`, `||`: `Bool` only (not overloadable)
@@ -299,6 +348,15 @@ and returned.
 | `channel()` | zero arguments; result fresh `Channel<T>` |
 | `send(ch, x)` | `Channel<T>` and value unified to `T`; result `Unit` |
 | `recv(ch)` | `Channel<T>` → `T` |
+| `channel_bounded(cap)` | `Int` capacity; result fresh `Channel<T>` |
+| `try_send(ch, x)` / `send_timeout(ch, x, ms)` | `Channel<T>`, value `T`, optional `Int` timeout; result `Bool` |
+| `try_recv(ch)` / `recv_timeout(ch, ms)` | `Channel<T>` and optional `Int` timeout; result `Option<T>` |
+| `cancel(t)` / `is_finished(t)` / `detach(t)` | `Task<T>` (`cancel` and `is_finished` borrow); result `Unit` / `Bool` / `Unit` |
+| `await_timeout(t, ms)` | `Task<T>` and `Int`; result `Option<T>` |
+| `is_cancelled()` | zero arguments; result `Bool` |
+| `scope_new()` | zero arguments; result `Int` |
+| `scope_attach(s, t)` | `Int` scope handle and `Task<T>`; result `Unit` |
+| `scope_wait(s)` / `scope_cancel(s)` | `Int` scope handle; result `Unit` |
 
 Representative errors: `\`print\` expects 1 argument, found 2`, `\`len\`
 expects an array or string, found \`Int\``, `\`push\` expects a variable as its
@@ -308,7 +366,29 @@ function as its first argument, found \`Int\``, `function passed to \`spawn\`
 expects N argument(s), found M`, `\`await\` expects a \`Task\`, found \`Int\``,
 `\`channel\` expects 0 arguments, found 1`, `\`send\` expects a \`Channel\` as its
 first argument, found \`Int\``, and `\`recv\` expects a \`Channel\`, found
-\`Int\``.
+\`Int\``. Task lifecycle errors include `\`cancel\` expects a \`Task\`, found
+\`Int\``, `\`await_timeout\` expects a \`Task\`, found \`Int\``, and the
+program-level error `a \`Task\` value cannot be captured by a closure`.
+
+## `?` operator typing
+
+`expr?` requires `expr` to have type `Result<T, E>` or `Option<T>`:
+
+- On `Result<T, E>` the expression has type `T`. The enclosing function must
+  return `Result<_, E2>` where `E2` unifies with `E`; an early `Err(e)`
+  returns from the function. A mismatched error type reports `mismatched error
+  type in \`?\`: expected ..., found ...`. Using `?` on a `Result` when the
+  function does not return `Result` reports `` `?` on `Result` requires the
+  enclosing function to return `Result`, found ... ``.
+- On `Option<T>` the expression has type `T`; `None` returns early with
+  `None`. The enclosing function must return `Option<_>`; otherwise the error
+  is `` `?` on `Option` requires the enclosing function to return `Option`,
+  found ... ``.
+- Any other operand type reports `` `?` expects `Result` or `Option`, found
+  ... ``.
+
+`?` consumes its operand; the unwrapped value is a fresh value. It works in
+functions and closures that declare a `Result` or `Option` return type.
 
 ## Control flow and return checking
 
@@ -316,6 +396,11 @@ first argument, found \`Int\``, and `\`recv\` expects a \`Channel\`, found
   `Bool`, found `Int` `` (same wording for `while`).
 - `if` is checked in a fresh scope; only `if` with `else` counts as returning,
   and only when both branches return.
+- Expression-style `if` checks both branches as value blocks and unifies their
+  types; a mismatch reports `mismatched types in \`if\` branches: expected
+  \`Int\`, found \`String\``. A missing `else` contributes branch type `Unit`,
+  so `let x = if flag { 1 }` reports `expected \`Int\`, found \`Unit\`` (or the
+  reverse depending on which branch is checked first).
 - `while` never counts as returning and type-checks to `Unit`.
 - Functions with non-`Unit` return type must return on every path
   (`function \`f\` with return type \`Int\` may finish without returning a
@@ -344,27 +429,30 @@ against the scrutinee type:
   arguments, found 1`, `mismatched types in match pattern: expected \`A\`,
   found \`B\``).
 
-`match` on an enum is checked for coverage: a missing variant gives a
-`warning[type]: non-exhaustive \`match\`: missing ...` unless a wildcard or
-binding arm is present. Nested variant patterns only count as covering a
-variant when all nested fields are irrefutable (bindings or wildcards). An arm
-after a catch-all arm, or a duplicate arm that covers an already covered
-variant, gives `warning[type]: unreachable match arm`. An empty match never
-counts as returning, while a non-empty match counts as returning only when
-every arm's block returns.
+`match` on an enum is checked for coverage: a missing variant with no wildcard
+or binding arm is a `type` error (`non-exhaustive \`match\`: missing ...`).
+Nested variant patterns only count as covering a variant when all nested fields
+are irrefutable (bindings or wildcards). An arm after a catch-all arm, or a
+duplicate arm that covers an already covered variant, gives
+`warning[type]: unreachable match arm`. An empty match never counts as returning,
+while a non-empty match counts as returning only when every arm's block returns.
 
 ## Known type-system limits
 
 - No trait objects or dynamic dispatch beyond function values and method
-  lookup; trait bounds are not used for generic-body method resolution.
-- No generic impls, generic methods, or explicit generic arguments at call
-  sites.
-- `match` exhaustiveness and reachability are warnings, not errors; pattern
+  lookup; trait bounds are checked at call sites, and generic calls are
+  monomorphized per concrete type.
+- No generic impls or generic methods, no defaults on generic functions, and no
+  overloading of generic functions or trait methods.
+- Overloaded functions cannot be used as function values. Nested functions are
+  non-recursive local closures and cannot have defaults.
+- `match` reachability is a warning; missing variants are errors. Pattern
   matching has no literal patterns, guards, or `match` expressions.
 - No field-level move tracking, full borrow checker, or mutable aliasing
   analysis.
-- No tuples, maps, string indexing/methods, user `Copy`/`Clone` traits (use
-  the `clone(x)` built-in), or implicit numeric conversions.
+- No tuples, string methods, or user `Copy`/`Clone` traits (use the
+  `clone(x)` built-in); `std::collections` has a string-to-string hash map
+  handle API. No implicit numeric conversions.
 - Structs/enums with function-typed fields fail Rust's derives
   (`Arc<dyn Fn>` lacks `Debug`/`PartialEq`/`PartialOrd`).
 - Diagnostics carry one span each (no multi-span labels); the CLI adds a

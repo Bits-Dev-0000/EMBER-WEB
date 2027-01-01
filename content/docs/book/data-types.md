@@ -10,10 +10,10 @@ Ember has a small set of primitive types and a few ways to build composite types
 | Type | What it holds | Notes |
 | --- | --- | --- |
 | `Int` | 64-bit signed integer | The minimum literal is written `-9223372036854775807 - 1`. |
-| `Float` | 64-bit IEEE floating-point number | Needs digits on both sides of the dot: `1.5`, `0.0`. No `%` on floats. |
+| `Float` | 64-bit IEEE floating-point number | Digits on both sides of the dot (`1.5`, `0.0`) or exponent form (`1e5`); underscores allowed. `%` works on floats. |
 | `Bool` | `true` or `false` | Used by conditions and logic operators. |
 | `Unit` | The absence of a value | The type of functions with no return value. `print` rejects `Unit`. |
-| `String` | Immutable text | Single-line literals only. No indexing or methods. |
+| `String` | Immutable text | Single-line literals, char literals (`'a'`), and `s[i]` indexing that returns a one-character `String`. No methods. |
 | `[T]` / `Array<T>` | Dynamic array of `T` | Created with `[1, 2, 3]`. Out-of-bounds indexing panics. |
 | struct types | Named product types with fields | Declared with `struct`. |
 | enum types | Tagged unions with variants | Declared with `enum`. |
@@ -42,7 +42,7 @@ There are no implicit numeric conversions. `Int` and `Float` do not mix in arith
 
 ### Strings
 
-String literals are single-line and support the escapes `\n`, `\t`, `\r`, `\\`, `\"`, and `\0`. `+` concatenates two `String` values. `len(s)` counts characters. There is no string indexing, no string methods, and no multiline or raw string syntax.
+String literals are single-line and support the escapes `\n`, `\t`, `\r`, `\\`, `\"`, and `\0`. A single-quoted character literal such as `'a'` is a one-character `String`. `+` concatenates two `String` values. `len(s)` counts characters. `s[i]` returns the character at index `i` as a one-character `String` (`""` when out of range); strings are immutable, so you cannot assign to an index. There are no string methods and no multiline or raw string syntax.
 
 ### Arrays
 
@@ -56,9 +56,9 @@ Arrays are written `[1, 2, 3]` or with an explicit type `var xs: [Int] = [1, 2]`
 
 ## Cons
 
-- No tuples, no hash maps, no char literals, no string indexing, and no numeric formatting helpers.
-- No String-to-Number or Number-to-String builtins.
-- Float `%` does not exist, and hex/underscore/exponent numeric literals are rejected.
+- Tuples are supported: `(Int, String)`, element access `t.0`, destructuring `let (a, b) = t`, and tuple patterns in `match`. `std::collections` has a String-to-String hash map (`hashmap_*`); `Map`/`Set` are array-based.
+- String-to-number uses the `parse_int`/`parse_float` builtins; number-to-string uses `str`; `format_float(value, decimals)` formats floats.
+- Hex (`0xFF`), underscore (`1_000`), exponent (`1.5e2`) and character (`'a'`) literals are supported; `%` works on `Int` and `Float`.
 
 ## Consistency implications
 

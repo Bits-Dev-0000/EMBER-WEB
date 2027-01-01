@@ -1,5 +1,5 @@
 ---
-title: "11. Testing with Forge"
+title: "12. Testing with Forge"
 description: "Writing test_* functions, running forge test with the real Ember compiler, and using assert."
 ---
 

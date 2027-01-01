@@ -46,17 +46,22 @@ for Type` still parses because the parser expects the keyword there. The type
 names `Int`, `Float`, `Bool`, `String`, `Unit`, `Array`, `Fn`, `Channel`,
 `Task`, and `Self` are ordinary identifiers resolved during type checking, not
 keywords. The built-in function names (`print`, `print_debug`, `len`, `push`,
-`spawn`, `await`, `channel`, `send`, `recv`, `close`, `str`, `to_int`,
-`to_float`, `assert`) and `main` are also ordinary identifiers with special
+`spawn`, `await`, `channel`, `send`, `recv`, `close`, `channel_bounded`,
+`try_send`, `try_recv`, `send_timeout`, `recv_timeout`, `cancel`,
+`is_cancelled`, `is_finished`, `await_timeout`, `detach`, `scope_new`,
+`scope_attach`, `scope_wait`, `scope_cancel`, `str`, `to_int`, `to_float`,
+`parse_int`, `parse_float`, `format_float`, `assert`, `clone`) and `main` are
+also ordinary identifiers with special
 meaning in type checking.
 
 ## Literals
 
 ### Integers
 
-A decimal integer is one or more ASCII digits, parsed as `i64`. There are no
-signs in literals (`-1` is unary `-` applied to `1`), no underscores, no
-hex/octal/binary forms, and no suffixes.
+An integer literal is decimal digits or a `0x`/`0X` hexadecimal form, parsed
+as `i64`. Underscores are allowed between digits (`1_000`, `0xFF_FF`). There are
+no signs in literals (`-1` is unary `-` applied to `1`), no octal/binary forms,
+and no suffixes.
 
 - `9223372036854775807` is the largest literal (`i64::MAX`).
 - `9223372036854775808` is a lex error (`integer literal ... is out of range
@@ -67,10 +72,16 @@ hex/octal/binary forms, and no suffixes.
 
 ### Floats
 
-A float literal is digits, a `.`, and digits: both sides of the dot are
-required (`1.5`, `0.0`). The text is parsed by Rust's `f64` parser. There is
-no exponent notation (`1e5`), no leading-dot form (`.5`), no trailing-dot form
-(`1.`), and no type suffix. `1.5f` is rejected.
+A float literal is digits, a `.`, and digits (`1.5`, `0.0`), or digits with an
+exponent (`1e5`, `2.5E-1`); underscores are allowed (`1_000.5`, `1e1_0`). The
+text is parsed by Rust's `f64` parser. There is no leading-dot form (`.5`), no
+trailing-dot form (`1.`), and no type suffix. `1.5f` is rejected.
+
+### Character literals
+
+A single-quoted literal like `'a'` or `'\n'` is a one-character `String`; Ember
+has no separate `Char` type. It must contain exactly one character or escape
+(`'\n'`, `'\t'`, `'\r'`, `'\\'`, `'\''`, `'\"'`, `'\0'`).
 
 ### Strings
 
@@ -97,8 +108,9 @@ Supported escapes are exactly:
   (newline in string)`), as is reaching end of file before the closing `"`.
 - Any other escape (for example `\x`, `\u{...}`, `\'`) is an error (`invalid
   escape sequence ...`).
-- There are no raw strings, byte strings, character literals, or multiline
-  string forms. `'` has no meaning in the language and is a lex error.
+- There are no raw strings, byte strings, or multiline string forms.
+  Single-quoted character literals (`'a'`) are described above; they produce a
+  one-character `String`.
 
 ### Booleans
 
@@ -107,14 +119,15 @@ Supported escapes are exactly:
 ### Number boundary rule
 
 Immediately after lexing a number (integer or float), the next character may
-not be an ASCII letter, digit, or `_`. If it is, the lexer reports `invalid
-number literal: unexpected ... after digits`. This rejects `123abc`, `1.5x`,
-and `12_3`.
+not be an ASCII letter or digit. If it is, the lexer reports `invalid number
+literal: unexpected ... after digits`. This rejects `123abc` and `1.5x`.
+Underscores inside the literal are allowed (`12_3` is `123`); a letter after
+an underscore is still an error.
 
 ## Operators and punctuation
 
 ```text
-(  )  {  }  [  ]  ,  :  ;  .  ..  ::  ->  =>
+(  )  {  }  [  ]  ,  :  ;  .  ..  ::  ?  ->  =>
 +  -  *  /  %
 =  ==  !=  <  >  <=  >=  !  &&  ||  |  &
 ```
@@ -125,9 +138,10 @@ Longest-match applies: `::`, `..`, `->`, `=>`, `==`, `!=`, `<=`, `>=`, `&&`,
 there is no separate token for `| |` (two `|` tokens are accepted the same
 way). A lone `&` is a lex error with the hint `unexpected character \`&\` (did
 you mean \`&&\`?)`. All other characters outside identifiers, literals,
-comments, and the tokens above (for example `@`, `#`, `'`, `?`, `$`) are lex
+comments, and the tokens above (for example `@`, `#`, `$`) are lex
 errors `unexpected character \`<c>\`` with no hint. There is no `&` borrow
-operator and no character literal.
+operator. `?` is a postfix operator on `Result`/`Option` values (`x?`). `'`
+starts a character literal.
 
 ## Grammar
 
@@ -147,7 +161,7 @@ fn_decl     = "fn" qualified_name [ generics ] "(" [ params ] ")"
 generics    = "<" generic_param { "," generic_param } [ "," ] ">" ;
 generic_param = IDENT [ ":" IDENT { "+" IDENT } ] ;
 params      = param { "," param } [ "," ] ;
-param       = IDENT ":" type | "self" ;
+param       = ( IDENT ":" type [ "=" expr ] ) | "self" ;
 
 struct_decl = "struct" IDENT [ generics ] "{" { field } "}" ;
 field       = IDENT ":" type ;
@@ -165,8 +179,10 @@ type        = "[" type "]"
             | qualified_name [ "<" [ type { "," type } [ "," ] ] ">" ] ;
 
 block       = "{" { stmt } "}" ;
+value_block = "{" { stmt } [ expr ] "}" ;   // final expression is the block value
 
 stmt        = let_stmt
+            | fn_decl
             | return_stmt
             | if_stmt
             | while_stmt
@@ -195,14 +211,22 @@ comparison  = additive { ( "<" | ">" | "<=" | ">=" ) additive } ;
 additive    = term { ( "+" | "-" ) term } ;
 term        = unary { ( "*" | "/" | "%" ) unary } ;
 unary       = ( "-" | "!" ) unary | postfix ;
-postfix     = primary { "." IDENT [ "(" [ args ] ")" ] | "[" expr "]" } ;
+postfix     = primary { "." IDENT [ "(" [ args ] ")" ] | "[" expr "]" | "?" } ;
 primary     = INT | FLOAT | STR | "true" | "false"
-            | qualified_name "(" [ args ] ")"
+            | qualified_name [ "::" "<" [ type { "," type } [ "," ] ] ">" ]
+              "(" [ args ] ")"
             | qualified_name "{" [ struct_fields ] "}"   // only type-like names
             | qualified_name
             | "[" [ expr { "," expr } [ "," ] ] "]"
+            | if_expr
+            | fn_closure
             | closure
+            | tuple
             | "(" expr ")" ;
+tuple       = "(" expr "," [ expr { "," expr } [ "," ] ] ")" ;
+fn_closure  = "fn" "(" [ params ] ")" [ "->" type ] block ;
+if_expr     = "if" expr value_block
+              [ "else" ( value_block | if_expr ) ] ;
 args        = expr { "," expr } [ "," ] ;
 struct_fields = IDENT ":" expr { "," | newline } ... ;
 closure     = ( "|" [ closure_params ] "|" | "||" )
@@ -219,6 +243,12 @@ closure_params = IDENT ":" type { "," IDENT ":" type } [ "," ] ;
   declaration names, `impl` target/trait names, type expressions, calls,
   variables, patterns, and import module paths. Struct, enum, trait, field,
   variant, parameter, and closure parameter names are plain identifiers.
+- **Explicit generic call arguments** use `::<...>` after the function name:
+  `id::<Int>(x)` or `alias::wrap::<String>(x)`. `::<` starts the type argument
+  list and must be followed by `(`. Explicit type arguments on a non-generic
+  function, builtin, local function value, or enum variant are type errors.
+- **`?`** is a postfix operator (`expr?`). It unwraps `Result`/`Option` and
+  returns early on `Err`/`None`. See [`TYPE_SYSTEM.md`](TYPE_SYSTEM.md).
 - **Generics** are allowed on functions, structs, and enums. A generic parameter
   is an identifier with optional `: Trait + Trait2` bounds; bounds are
   validated against known traits and enforced on generic function calls.
@@ -245,12 +275,33 @@ closure_params = IDENT ":" type { "," IDENT ":" type } [ "," ] ;
 
 - **Declarations are statements.** `let`, `var`, `return`, `if`, `while`,
   `loop`, `for`, and `match` produce no value usable in an expression.
+  Exception: an `if` in expression position (for example after `=`, `return`,
+  or inside a call argument) is an expression-style `if`. Each branch is a
+  value block whose final unassigned expression is the branch value. A branch
+  with no final expression has type `Unit`, as does a missing `else` branch.
+  Expression-style `if` chains `else if` and supports postfix operators.
+- **Default parameters** use `name: Type = expr` after a colon-typed parameter.
+  Defaults must be trailing (no parameter without a default may follow one).
+  They are parsed for functions, methods, and trait method declarations;
+  closures do not accept defaults. Type checking validates ordering and types
+  for functions and methods (a default on a trait signature is not used by
+  method calls), and rejects defaults on generic functions and nested
+  functions. `self` cannot have a default.
+- **Overloading** allows multiple concrete top-level functions, and multiple
+  inherent methods on a type, to share a name with different parameter types.
+  Calls resolve by arity (including defaults) and argument types; ambiguous
+  calls, duplicate signatures, and using an overloaded function as a value are
+  errors. Generic functions cannot be overloaded.
 - **`for` loops** read `for x in a..b` (range; both bounds `Int`, `b` excluded)
   or `for x in array` (array). `in` is a contextual identifier, not a keyword.
   `break` and `continue` are statements and are type errors outside a loop.
 - **`loop`** is `loop { ... }` and repeats until `break` or `return`.
-- **`fn` inside a block** is rejected with `nested functions are not
-  supported`.
+- **`fn` inside a block** declares a local function. The parser lowers it to
+  an immutable binding holding a closure; an omitted return type becomes
+  `Unit`. Nested functions cannot have default parameter values. A nested
+  function is not in scope inside its own body, so direct recursion is
+  reported as `undefined function`. The formatter prints a nested function as
+  `let name = |...| -> ... { ... }`, which is the lowered form.
 - **`match`** matches a scrutininee expression against arms. Each arm is
   `pattern => block`; arms are separated by commas or newlines, trailing
   commas are allowed. The arm body is always a block and has no value. Patterns:
@@ -264,6 +315,12 @@ closure_params = IDENT ":" type { "," IDENT ":" type } [ "," ] ;
   list written `||` or `| |`. Parameter type annotations are required
   (`IDENT : type`); the return type is optional; trailing commas are accepted.
   The body is a block. There are no expression-bodied closures.
+- **Tuples** are `(a, b)` and have type `(T, U)`. A one-element tuple is
+  `(a,)`. Tuple elements are accessed with `.0`, `.1`, ... . `let (a, b) = value`
+  destructures a tuple. Tuple patterns are allowed in `match`.
+- **Generic function values** use explicit type arguments without a call:
+  `id::<Int>` produces a value of type `fn(Int) -> Int`. The type argument
+  list must be complete.
 - **Calls** have the form `qualified_name "(" args ")"` or
   `receiver.method(args)`. Only names and method calls can start a call; a
   parenthesized expression or closure cannot be called directly.
@@ -300,7 +357,7 @@ From tightest to loosest:
 
 | Level | Operators | Associativity | Meaning |
 | --- | --- | --- | --- |
-| 1 | `-` `!` (prefix), `.` `.method()`, `[i]`, grouping | prefix / left | unary negation, logical not, member/index access |
+| 1 | `-` `!` (prefix), `.` `.method()`, `[i]`, `?`, grouping | prefix / left | unary negation, logical not, member/index access, early-return unwrap |
 | 2 | `*` `/` `%` | left | multiply, divide, remainder |
 | 3 | `+` `-` | left | add / string concatenation, subtract |
 | 4 | `<` `<=` `>` `>=` | left | ordering |
@@ -392,7 +449,7 @@ Parser diagnostics use phase `parse`:
     `match arms`
   - `unterminated block: expected \`}\``
   - `expected newline or \`;\` after statement, found ...`
-- `nested functions are not supported`
+- `default parameter values are not supported on nested functions`
 - `pattern bindings cannot have fields`
 
 Both phases stop at the first error. Diagnostics print as:
